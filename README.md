@@ -4,11 +4,11 @@
 
 **解决 Mac 与 Windows 之间「架构不互通」的四件事：在 Mac 上将项目打包为 Windows 安装包、在 Mac 上直接运行 Windows 程序、在 Windows 上打包 macOS 应用包、在 Windows 上运行 macOS 程序。**
 
-跨平台的常规答案是虚拟机或双系统切换，代价是性能与流程割裂。Wacmin 直接在两个方向之间打通应用与文件，四个方向各自可独立使用。
+跨平台的常规答案是虚拟机或双系统切换，代价是性能与流程割裂。Wacmin 直接在两个方向之间打通应用与文件：前三个方向已可发布，第四个（在 Windows 上运行 macOS 程序）仍为实验性，未取得可复现的验证结论。
 
 Wacmin is a bidirectional interoperability suite between macOS and Windows: four directions formed by crossing two hosts with two actions.
 
-![Status](https://img.shields.io/badge/status-4%20of%204%20delivered-brightgreen?style=flat-square)
+![Status](https://img.shields.io/badge/status-3%20of%204%20releasable%20%2B%201%20experimental-yellow?style=flat-square)
 [![GitHub license](https://img.shields.io/github/license/ntars/Wacmin?style=flat-square)](./LICENSE)
 [![GitHub Star](https://img.shields.io/github/stars/ntars/Wacmin?style=flat-square)](https://github.com/ntars/Wacmin/stargazers)
 [![GitHub Fork](https://img.shields.io/github/forks/ntars/Wacmin?style=flat-square)](https://github.com/ntars/Wacmin/network/members)
@@ -24,7 +24,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 
 ## 一、项目名称与定位
 
-> **仓库描述 / Description**：`Wacmin：解决 Mac 与 Windows 之间「架构不互通」的四件事——在 Mac 上将项目打包为 Windows 安装包、在 Mac 上直接运行 Windows 程序、在 Windows 上打包 macOS 应用包、在 Windows 上运行 macOS 程序 | Wacmin: four things that address the architectural incompatibility between Mac and Windows — package a project as a Windows installer on a Mac, run Windows programs on a Mac, package macOS applications on Windows, and run macOS programs on Windows.`
+> **仓库描述 / Description**：`Wacmin：Mac 与 Windows 之间双向打包与双向运行；前三项可发布，第四项为实验性。 | Wacmin: packaging and running both ways between Mac and Windows; three directions releasable, the fourth experimental.`
 >
 > **话题标签 / Topics**（20 个，仅英文）： `apple-silicon` `apponwin` `arm64` `compatibility-layer` `cross-compilation` `cross-platform` `developer-tools` `electron` `exeonmac` `interop` `mac2win` `macos` `mcp` `packaging` `tauri` `win2mac` `windows` `windows-installer` `wine` `x86`
 
@@ -87,10 +87,10 @@ macOS 与 Windows 之间的应用互通，长期靠三类方案：虚拟机（Pa
 
 | 顺位 | 代号 | 宿主 | 动作 | 目录 | CLI | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Mac2Win** | macOS | 产出 Windows 安装包 | [`mac2win/`](./mac2win) | `mac2win` | 完成 |
-| 2 | **ExeOnMac** | macOS | 运行 Windows 程序 | [`exeonmac/`](./exeonmac) | `wepack` | 完成 |
-| 3 | **Win2Mac** | Windows | 产出 macOS 应用包 | [`win2mac/`](./win2mac) | `win2mac` | 完成 |
-| 4 | **AppOnWin** | Windows | 运行 macOS 程序 | [`apponwin/`](./apponwin) | `apponwin` | 评估可用 |
+| 1 | **Mac2Win** | macOS | 产出 Windows 安装包 | [`mac2win/`](./mac2win) | `mac2win` | 可发布 |
+| 2 | **ExeOnMac** | macOS | 运行 Windows 程序 | [`exeonmac/`](./exeonmac) | `wepack` | 可发布 |
+| 3 | **Win2Mac** | Windows | 产出 macOS 应用包 | [`win2mac/`](./win2mac) | `win2mac` | 可发布（0.2.0） |
+| 4 | **AppOnWin** | Windows | 运行 macOS 程序 | [`apponwin/`](./apponwin) | `apponwin` | 实验性（本机环境不具备，未验证） |
 
 **开发顺序按确定性排**：先把能成的做完，把最可能不成立的留到最后。理由见 5.1 节。
 

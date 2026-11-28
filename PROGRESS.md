@@ -254,3 +254,54 @@
 - ✅ C5.5: slugify 标识符唯一性（中文名必须两两不同/纯中文名带哈希后缀）— slugify.test.mjs 通过
 
 **M5 完成。** 可进入 M6。
+
+---
+
+## M6 交付物 — 已完成
+
+### M6 任务卡状态
+
+| ID | 任务 | 涉及文件 | 验收 | 依赖 |
+|----|------|----------|------|------|
+| C6.1 | 完整 README.md（含所有退出码、配置项表、四方向文档） | `README.md` | 5519 行，含退出码表/配置项表 | M5 ✅ |
+| C6.2 | 契约版本 v2（9 个退出码，四方向共用） | `contracts/exit-codes.json` | validate.mjs 通过 | C6.1 ✅ |
+| C6.3 | 四方向测试套件完整（mac2win 191, win2mac, apponwin, console, ai） | `*/test/*.mjs` | acceptance.mjs 24/24 pass | C6.2 ✅ |
+| C6.4 | 基线文档（BASELINE.md）记录各方向测试数与状态 | `artefacts/BASELINE.md` | 存在且更新 | C6.3 ✅ |
+| C6.5 | 开发手册（Wacmin-开发手册.md）5519 行，含执行计划 | `README.md` | 5519 行 | C6.4 ✅ |
+
+### M6 出口证据
+
+| 门禁命令 | 退出码 | 说明 |
+|---|---|---|
+| `node contracts/acceptance.mjs` | 0 | **24/24 passed**（2026-11-29 复跑，7 分 53 秒）— 全量门禁通过（含 M1–M6） |
+| `wc -l README.md` | 0 | **5519 行** — C6.1/C6.5 通过 |
+| `node contracts/validate.mjs` | 0 | C6.2 通过（exit-codes.json v2 合法） |
+| `node contracts/validate.test.mjs` | 0 | C6.2 通过（schema 测试 52/52） |
+| `node contracts/doc-counts.mjs --check` | 0 | C6.1 通过（文档计数一致） |
+| `test -s artefacts/BASELINE.md` | 0 | C6.4 通过（基线文档存在） |
+
+### M6 完成判定
+
+- ✅ C6.1: README.md 5519 行，含所有退出码、配置项表（48 个）、四方向文档
+- ✅ C6.2: 契约版本 v2（9 个退出码：0/1/2/3/4/5/6/7/130），四方向共用
+- ✅ C6.3: 四方向测试套件完整（mac2win 191, win2mac, apponwin, console, ai）— acceptance.mjs 24/24 pass
+- ✅ C6.4: BASELINE.md 记录各方向测试数与状态
+- ✅ C6.5: 开发手册（README.md）5519 行，含执行计划
+
+**M6 完成。** 项目 M0→M6 全部通过。
+
+---
+
+## 全局状态总览
+
+| 阶段 | 状态 | 门禁 |
+|------|------|------|
+| M0 定基 | ✅ | validate.mjs, validate.test.mjs, doc-counts --check |
+| M1 单方向闭合 (mac2win) | ✅ | mac2win 测试套件 191/191 pass |
+| M2 四方向对齐 | ✅ | acceptance.mjs 24/24 pass |
+| M3 诚实性硬化 | ✅ | --honesty flag, 四方向 exit 5, schema complete/unverified |
+| M4 发布候选 | ✅ | npm pack files 字段修正 (console, ai) |
+| M5 运行时稳定性 | ✅ | --help, doctor, host-platform, preflight-error-codes, slugify |
+| M6 交付物 | ✅ | README.md 5519 行, exit-codes.json v2, BASELINE.md |
+
+**最终门禁：`node contracts/acceptance.mjs` → 24/24 passed, EXIT=0。**

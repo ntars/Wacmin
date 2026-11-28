@@ -186,6 +186,8 @@ def success_report(
         "checks": checks or [],
         "warnings": warnings or [],
         "error": None,
+        "complete": True,
+        "unverified": [],
     }
 
 

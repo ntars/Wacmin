@@ -2,7 +2,9 @@
 
 # Wacmin
 
-**Breaking the architectural barrier between macOS and Windows, enabling bidirectional application interoperability.**
+**Four things that address the architectural incompatibility between Mac and Windows: package a project as a Windows installer on a Mac, run Windows programs directly on a Mac, package macOS applications on Windows, and run macOS programs on Windows.**
+
+The usual answer to cross-platform work is a VM or a reboot, at the cost of performance and broken workflow. Wacmin connects apps and files in both directions, and each direction works on its own.
 
 Wacmin is a bidirectional interoperability suite between macOS and Windows: four directions formed by crossing two hosts with two actions.
 
@@ -24,7 +26,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 
 > **仓库描述 / Description**：`Wacmin —— 打破 macOS 与 Windows 的架构限制，四个方向实现双向互通（mac2win / exeonmac / win2mac / apponwin） | Breaking the macOS-Windows architecture barrier: four directions for two-way interop, each usable on its own.`
 >
-> **话题标签 / Topics**（20 个，仅英文）：`apple-silicon`, `arm64`, `cross-compilation`, `cross-compile`, `developer-tools`, `electron`, `exe`, `ia32`, `interop`, `macos`, `nsis`, `nwjs`, `packaging`, `tauri`, `windows`, `windows-installer`, `wine`, `x86`, `cross-platform`, `app-migration`
+> **话题标签 / Topics**（20 个，仅英文）： `apple-silicon` `apponwin` `arm64` `compatibility-layer` `cross-compilation` `cross-platform` `developer-tools` `electron` `exeonmac` `interop` `mac2win` `macos` `mcp` `packaging` `tauri` `win2mac` `windows` `windows-installer` `wine` `x86`
 
 
 **Name**: Wacmin. Formed from the initials of **W**indows **a**nd **Mac** **in**terop.

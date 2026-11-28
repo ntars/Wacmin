@@ -4,6 +4,12 @@
   "private": true,
   "description": "Wacmin 的 AI 接入层：MCP server、统一命令行、skill 与专家包",
   "type": "module",
+  "files": [
+    "bin",
+    "src",
+    "experts",
+    "skills"
+  ],
   "bin": {
     "wacmin": "./bin/wacmin.mjs",
     "wacmin-mcp": "./bin/wacmin-mcp.mjs"

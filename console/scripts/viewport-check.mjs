@@ -1103,7 +1103,23 @@ async function measureAllViewports(ctx) {
   } finally {
     if (client !== undefined) client.close()
     browser.process.kill('SIGKILL')
-    await rm(browser.profileDir, { recursive: true, force: true })
+    await safeRmdir(browser.profileDir)
+  }
+}
+
+/** 清理 Chrome profile 目录：SIGKILL 后部分文件仍被持有，重试几次再放弃。 */
+async function safeRmdir(dir) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return
+    } catch (err) {
+      if (i < 2 && err.code === 'ENOTEMPTY') {
+        await new Promise((resolve) => setTimeout(resolve, 100 * (i + 1)))
+        continue
+      }
+      throw err
+    }
   }
 }
 
@@ -1173,7 +1189,7 @@ export async function runViewportCheck(options = {}) {
     }
   } finally {
     await server.close()
-    await rm(homeDir, { recursive: true, force: true })
+    await safeRmdir(homeDir)
   }
 }
 

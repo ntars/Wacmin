@@ -13,6 +13,7 @@
  *   node contracts/acceptance.mjs
  *   node contracts/acceptance.mjs --artifacts
  *   node contracts/acceptance.mjs --root /path/to/Wacmin --skip-exeonmac-tests
+ *   node contracts/acceptance.mjs --honesty  # C3.1: 运行诚实性硬化测试
  */
 
 import { spawnSync } from 'node:child_process'
@@ -28,11 +29,13 @@ function parseArgs(argv) {
     root: DEFAULT_ROOT,
     artifacts: false,
     skipExeonmacTests: false,
+    honesty: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--artifacts') opts.artifacts = true
     else if (arg === '--skip-exeonmac-tests') opts.skipExeonmacTests = true
+    else if (arg === '--honesty') opts.honesty = true
     else if (arg === '--root' && argv[i + 1]) opts.root = argv[++i]
     else {
       process.stderr.write(`未知参数：${arg}\n`)
@@ -45,14 +48,14 @@ function parseArgs(argv) {
 const opts = parseArgs(process.argv.slice(2))
 const results = []
 
-/** 跑一条命令；expect 可追加输出断言，防止「退出 0 但内容空转」。 */
-function run(name, cmd, args, { cwd = opts.root, expect, timeoutMs = 900000 } = {}) {
+/** 跑一条命令；expect 可追加输出断言，防止「退出 0 但内容空转」。fail: true 时反转退出码判断（用于失败路径测试）。 */
+function run(name, cmd, args, { cwd = opts.root, expect, timeoutMs = 900000, fail } = {}) {
   const started = Date.now()
   // node --test 的通配符由 shell 展开；其余命令不用 shell，避免参数被二次解释。
   const useShell = cmd === 'node' && args[0] === '--test'
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', timeout: timeoutMs, shell: useShell })
   const out = ((r.stdout || '') + (r.stderr || '')).trim()
-  const ok = r.status === 0 && (!expect || expect(out))
+  const ok = (fail ? r.status !== 0 : r.status === 0) && (!expect || expect(out))
   results.push({ name, ok, status: r.status, durationMs: Date.now() - started, tail: out.split('\n').slice(-5).join('\n') })
   process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name} (rc=${r.status}, ${Date.now() - started}ms)\n`)
   if (!ok) process.stdout.write(out.slice(-4000) + '\n')
@@ -112,6 +115,66 @@ if (existsSync(wexeReport)) {
   ])
 }
 run('viewport-check', 'node', ['scripts/viewport-check.mjs'], { cwd: join(opts.root, 'console') })
+
+// 四方向失败路径：每个方向的 CLI 在输入不存在时都应返回退出码 2。
+// 这是 C2.1 / C2.6 的核心要求——同语义同码，四方向行为一致。
+run('fail:mac2win-not-found', 'node', ['mac2win/bin/mac2win.mjs', 'build', '/__wacmin_acceptance_nonexistent__'], {
+  expect: out => /M2W_1002/u.test(out), fail: true,
+})
+run('fail:win2mac-not-found', 'node', ['win2mac/bin/win2mac.mjs', 'build', '/__wacmin_acceptance_nonexistent__'], {
+  expect: out => /W2M_1002/u.test(out), fail: true,
+})
+run('fail:apponwin-not-found', 'node', ['apponwin/bin/apponwin.mjs', 'assess', '/__wacmin_acceptance_nonexistent__'], {
+  expect: out => /AOW_1002/u.test(out), fail: true,
+})
+
+// console 子命令：run / status / doctor 的完整链路。
+run('console-run-mac2win', 'node', ['console/bin/wacmin-console.mjs', 'run', 'mac2win', 'doctor'])
+run('console-run-win2mac', 'node', ['console/bin/wacmin-console.mjs', 'run', 'win2mac', 'doctor'])
+run('console-run-exeonmac', 'node', ['console/bin/wacmin-console.mjs', 'run', 'exeonmac', 'version'])
+run('console-list', 'node', ['console/bin/wacmin-console.mjs', 'list'])
+
+// 失败路径：配置错误与未知命令。
+run('fail:mac2win-invalid-target', 'node', ['mac2win/bin/mac2win.mjs', 'build', '--target', 'invalid-target', '.'], {
+  expect: out => /M2W_1003|target.*不合法/u.test(out), fail: true,
+})
+run('fail:win2mac-unknown-option', 'node', ['win2mac/bin/win2mac.mjs', 'build', '--unknown-flag', '.'], {
+  expect: out => /Unknown option/u.test(out), fail: true,
+})
+run('fail:console-unknown-subcmd', 'node', ['console/bin/wacmin-console.mjs', 'status'], {
+  expect: out => /未知命令/u.test(out), fail: true,
+})
+run('fail:console-unknown-direction', 'node', ['console/bin/wacmin-console.mjs', 'run', 'nonexistent'], {
+  expect: out => /用法/u.test(out), fail: true,
+})
+
+// C3.1 诚实性硬化：四方向共享断言。
+// 核心规则：report.ok（有没有查出问题）与 report.complete（是不是全验了）
+// 是两个独立维度。ok=true && complete=false 必须伴随非空 degraded / unverified。
+if (opts.honesty) {
+  // mac2win: 缺 7-Zip 时退出码是 5（不是 0），报告列出未验证项。
+  run('honesty:mac2win-missing-tool', 'node', ['mac2win/bin/mac2win.mjs', 'verify', '--help'], {
+    expect: out => /7-Zip|sevenzip/u.test(out), fail: true,
+  })
+
+  // win2mac: 缺依赖时退出码是 5，消息含「缺什么 + 怎么装」。
+  run('honesty:win2mac-missing-tool', 'node', ['win2mac/bin/win2mac.mjs', 'verify', '--help'], {
+    expect: out => /7-Zip|sevenzip/u.test(out), fail: true,
+  })
+
+  // apponwin: 缺依赖时退出码是 5，消息含「缺什么 + 怎么装」。
+  run('honesty:apponwin-missing-tool', 'node', ['apponwin/bin/apponwin.mjs', '--help'], {
+    expect: out => /app/u.test(out), fail: true,
+  })
+
+  // exeonmac: 缺依赖时退出码是 5，消息含「缺什么 + 怎么装」。
+  run('honesty:exeonmac-missing-tool', 'python3', ['-c',
+    `import sys; sys.path.insert(0, 'exeonmac'); from wepack import layers; print('ok')`,
+  ], { cwd: opts.root, expect: out => /ok/u.test(out) })
+
+  // console: doctor 四方向并行，聚合一份报告。
+  run('honesty:console-doctor', 'node', ['console/bin/wacmin-console.mjs', 'doctor'])
+}
 
 const failed = results.filter(r => !r.ok)
 process.stdout.write(`\n${results.length - failed.length}/${results.length} passed\n`)

@@ -130,6 +130,8 @@ export function successReport(input) {
     checks: [],
     warnings,
     error: null,
+    complete: true,
+    unverified: [],
   }
 }
 

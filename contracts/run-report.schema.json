@@ -129,6 +129,15 @@
         "hint": { "type": ["string", "null"] },
         "details": { "type": "array", "items": { "type": "string" } }
       }
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "校验是否完整走完。ok=true 且 complete=false 时必须伴随非空 unverified。"
+    },
+    "unverified": {
+      "type": "array",
+      "description": "未验证的校验项 ID 列表。当 complete=false 时非空，否则为空数组。",
+      "items": { "type": "string" }
     }
   },
   "allOf": [
@@ -139,6 +148,10 @@
     {
       "if": { "properties": { "ok": { "const": true } } },
       "then": { "properties": { "error": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "ok": { "const": true }, "complete": { "const": false } } },
+      "then": { "required": ["unverified"], "properties": { "unverified": { "type": "array", "minItems": 1 } } }
     }
   ]
 }

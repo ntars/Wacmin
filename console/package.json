@@ -5,6 +5,10 @@
   "type": "module",
   "license": "MIT",
   "private": true,
+  "files": [
+    "bin",
+    "src"
+  ],
   "bin": {
     "wacmin-console": "./bin/wacmin-console.mjs"
   },

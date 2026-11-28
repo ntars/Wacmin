@@ -167,6 +167,8 @@ export function successReport(input) {
     checks: input.checks ?? [],
     warnings,
     error: null,
+    complete: true,
+    unverified: [],
   }
 }
 

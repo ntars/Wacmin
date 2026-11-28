@@ -4,11 +4,11 @@
 
 **Four things that address the architectural incompatibility between Mac and Windows: package a project as a Windows installer on a Mac, run Windows programs directly on a Mac, package macOS applications on Windows, and run macOS programs on Windows.**
 
-The usual answer to cross-platform work is a VM or a reboot, at the cost of performance and broken workflow. Wacmin connects apps and files in both directions, and each direction works on its own.
+The usual answer to cross-platform work is a VM or a reboot, at the cost of performance and broken workflow. Wacmin connects apps and files in both directions, and each direction works on its own. The first three directions are releasable; the fourth (running macOS programs on Windows) is still experimental and has no reproducible verification result.
 
 Wacmin is a bidirectional interoperability suite between macOS and Windows: four directions formed by crossing two hosts with two actions.
 
-![Status](https://img.shields.io/badge/status-4%20of%204%20delivered-brightgreen?style=flat-square)
+![Status](https://img.shields.io/badge/status-3%20of%204%20releasable%20%2B%201%20experimental-yellow?style=flat-square)
 [![GitHub license](https://img.shields.io/github/license/ntars/Wacmin?style=flat-square)](./LICENSE)
 [![GitHub Star](https://img.shields.io/github/stars/ntars/Wacmin?style=flat-square)](https://github.com/ntars/Wacmin/stargazers)
 [![GitHub Fork](https://img.shields.io/github/forks/ntars/Wacmin?style=flat-square)](https://github.com/ntars/Wacmin/network/members)
@@ -24,7 +24,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 
 ## 1. Name and Positioning
 
-> **仓库描述 / Description**：`Wacmin —— 打破 macOS 与 Windows 的架构限制，四个方向实现双向互通（mac2win / exeonmac / win2mac / apponwin） | Breaking the macOS-Windows architecture barrier: four directions for two-way interop, each usable on its own.`
+> **仓库描述 / Description**：`Wacmin：Mac 与 Windows 之间双向打包与双向运行；前三项可发布，第四项为实验性。 | Wacmin: packaging and running both ways between Mac and Windows; three directions releasable, the fourth experimental.`
 >
 > **话题标签 / Topics**（20 个，仅英文）： `apple-silicon` `apponwin` `arm64` `compatibility-layer` `cross-compilation` `cross-platform` `developer-tools` `electron` `exeonmac` `interop` `mac2win` `macos` `mcp` `packaging` `tauri` `win2mac` `windows` `windows-installer` `wine` `x86`
 
@@ -87,10 +87,10 @@ Concretely, the background of each direction differs.
 
 | Order | Codename | Host | Action | Directory | CLI | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Mac2Win** | macOS | Produce Windows installer | [`mac2win/`](./mac2win) | `mac2win` | Complete |
-| 2 | **ExeOnMac** | macOS | Run Windows programs | [`exeonmac/`](./exeonmac) | `wepack` | Complete |
-| 3 | **Win2Mac** | Windows | Produce macOS app bundle | [`win2mac/`](./win2mac) | `win2mac` | Complete |
-| 4 | **AppOnWin** | Windows | Run macOS programs | [`apponwin/`](./apponwin) | `apponwin` | Assessment-capable |
+| 1 | **Mac2Win** | macOS | Produce Windows installer | [`mac2win/`](./mac2win) | `mac2win` | Releasable |
+| 2 | **ExeOnMac** | macOS | Run Windows programs | [`exeonmac/`](./exeonmac) | `wepack` | Releasable |
+| 3 | **Win2Mac** | Windows | Produce macOS app bundle | [`win2mac/`](./win2mac) | `win2mac` | Releasable (0.2.0) |
+| 4 | **AppOnWin** | Windows | Run macOS programs | [`apponwin/`](./apponwin) | `apponwin` | Experimental (unsupported in the local environment, unverified) |
 
 **Development order is sorted by determinism**: finish what can succeed first, leave what is most likely to fail for last. The reasoning is in section 5.1.
 

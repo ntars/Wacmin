@@ -5518,3 +5518,11 @@ git push -u origin main
 ---
 
 **最后更新**：2026-11-15 · 基于仓库当前 `main` 分支的实现状态
+
+---
+
+## 相关文件
+
+- 进度：[`PROGRESS.md`](./PROGRESS.md)
+- 许可分层路由：[`LICENSING.md`](./LICENSING.md) · 第三方组件与商标声明：[`NOTICE`](./NOTICE)
+- English version: [`README_EN.md`](./README_EN.md)

@@ -14,6 +14,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 [![GitHub Fork](https://img.shields.io/github/forks/ntars/Wacmin?style=flat-square)](https://github.com/ntars/Wacmin/network/members)
 ![GitHub Repo size](https://img.shields.io/github/repo-size/ntars/Wacmin?style=flat-square&color=3cb371)
 [![GitHub Repo Languages](https://img.shields.io/github/languages/top/ntars/Wacmin?style=flat-square)](https://github.com/ntars/Wacmin/search?l=javascript)
+[![M8ven Score](https://m8ven.ai/badge/mcp/ntars/wacmin)](https://m8ven.ai/mcp/ntars/wacmin?s=readme)
 
 [![Host](https://img.shields.io/badge/host-macOS%20%7C%20Windows-000000.svg?style=flat-square&logo=apple&logoColor=white)](#)
 [![Directions](https://img.shields.io/badge/directions-4-2ea44f.svg?style=flat-square)](#)

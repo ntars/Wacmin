@@ -5500,3 +5500,11 @@ Responding item by item to the ten requirements in chapter 5 of `README提示词
 ---
 
 **Last updated**: 2026-11-15 · reflecting the repository's current `main` branch
+
+---
+
+## Related Files
+
+- Progress: [`PROGRESS.md`](./PROGRESS.md)
+- Licensing: [`LICENSE`](./LICENSE) · Third-party components and trademark notice: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- Chinese version: [`README.md`](./README.md)

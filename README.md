@@ -5507,7 +5507,7 @@ git push -u origin main
 | 3b | 一键执行本章 | `node contracts/acceptance.mjs`；实测产物留在仓库根的 `.acceptance/` 时加 `--artifacts` | 所有项 `PASS`，末行 `16/16 passed`（无产物时相应项自动跳过） |
 | 4 | 全量自动化测试 | 第 18.2 节的七条测试命令 | 全部退出码 0；`fail=0` 且 `skipped=0`；ExeOnMac 为 `Ran 552 tests / OK` |
 | 5 | Mac2Win 发布产物 | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | 产出 `e2e-1.0.0-x86-setup.exe`（约 20 MB），报告合规 |
-| 6 | Mac2Win 产物复核 | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | 十二项校验全绿，含载荷哈希逐文件比对 |
+| 6 | Mac2Win 产物复核 | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | 校验通过（退出码 0）。构建内嵌校验报告 **11 项**全绿，含载荷哈希逐文件比对；独立 `verify` 无构建清单可比对哈希，实为 **10 项** —— 见 15.6 |
 | 7 | ExeOnMac 发布产物 | `cd exeonmac && python3 -m wepack build <安装包> --out /tmp/apps` | 退出码 0，输出「校验」十项全 `[OK]`，`Info.plist` 合法 |
 | 8 | 交付边界知情 | 对照第 17 章 | AppOnWin、Rust 壳的资源编译、签名与公证的状态必须按原文表述，不得写成「已完成」 |
 

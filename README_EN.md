@@ -5489,7 +5489,7 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 | 3b | One-command execution | `node contracts/acceptance.mjs`; add `--artifacts` when real artefacts are present in the repo-root `.acceptance/` | Every item reports `PASS`, final line `16/16 passed` (artefact items auto-skip when absent) |
 | 4 | Full automated tests | The seven test commands in 18.2 | All exit 0; `fail=0` and `skipped=0`; ExeOnMac reports `Ran 552 tests / OK` |
 | 5 | Mac2Win release artefact | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | Produces `e2e-1.0.0-x86-setup.exe` (~20 MB); report validates |
-| 6 | Mac2Win artefact re-check | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | All twelve checks pass, including per-file payload hashes |
+| 6 | Mac2Win artefact re-check | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | Verification passes (exit 0). The in-build report has **11** green checks including per-file payload hashes; a standalone `verify` has no build manifest to compare against, so it runs **10** — see 15.6 |
 | 7 | ExeOnMac release artefact | `cd exeonmac && python3 -m wepack build <installer> --out /tmp/apps` | Exit 0, all ten `[OK]` checks, valid `Info.plist` |
 | 8 | Delivery boundaries understood | Compare with chapter 17 | AppOnWin, the Rust shell resource step, signing and notarisation must keep their original status wording |
 

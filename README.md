@@ -25,7 +25,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 
 ## 一、项目名称与定位
 
-> **仓库描述 / Description**：`Wacmin：Mac 与 Windows 之间双向打包与双向运行；前三项可发布，第四项为实验性。 | Wacmin: packaging and running both ways between Mac and Windows; three directions releasable, the fourth experimental.`
+> **仓库描述 / Description**：`Wacmin：Mac 与 Windows 之间双向打包与双向运行——Mac 应用打包到 Windows、Windows 应用打包到 Mac，并开放 MCP 接入；前三项可发布，第四项为实验性。 | Wacmin: packaging and running both ways between Mac and Windows — three directions releasable, the fourth experimental.`
 >
 > **话题标签 / Topics**（20 个，仅英文）： `apple-silicon` `apponwin` `arm64` `compatibility-layer` `cross-compilation` `cross-platform` `developer-tools` `electron` `exeonmac` `interop` `mac2win` `macos` `mcp` `packaging` `tauri` `win2mac` `windows` `windows-installer` `wine` `x86`
 
@@ -443,7 +443,7 @@ MSI 的回退流程是三步：7-Zip 解出内嵌 `cab`、展开每个 `cab`、�
 - **差异化**：多数方案到此为止，改走「浏览器界面 + Node 运行时」的降级路径。本项目把两条路都实现了：默认走降级路线，配置 `buildRustShell: true` 走原生壳。
 - **证据**（2026-11，M 系列 Mac / arm64）：
 
-```
+```bash
 rustc 1.100.0 · cargo-xwin 0.23.1
 cargo xwin build --target i686-pc-windows-msvc --release
 → rsprobe.exe  92 KB  PE32 / i386 / windows-gui  入口点 69304  校验 ok
@@ -572,7 +572,7 @@ cargo xwin build --target i686-pc-windows-msvc --release
 
 **同时纠正一个我自己写错的事实**：上一轮记录说「`fontreg` 注册了 4 条」，这是误读。`fontreg` 在 wine 11.21 里**根本不存在**：
 
-```
+```bash
 $ wine fontreg
 Application could not be started, or no application associated with the specified file.
 ShellExecuteEx failed: File not found.        # 退出码 1
@@ -580,7 +580,7 @@ ShellExecuteEx failed: File not found.        # 退出码 1
 
 wine 是在启动时**直接扫目录**的，`WINEDEBUG=+font` 可直接佐证：
 
-```
+```text
 trace:font:unix_face_create unix_name .../drive_c/windows/fonts/WacminProbeCN.ttc, face_index 0..7
 trace:font:insert_face_in_family_list Original font L"\\??\\C:\\windows\\fonts\\Songti.ttc" is newer ...
 ```
@@ -726,7 +726,7 @@ trace:font:insert_face_in_family_list Original font L"\\??\\C:\\windows\\fonts\\
 
 #### 5.1.1 顺位为什么这样排
 
-```
+```text
 Mac2Win  →  ExeOnMac  →  Win2Mac  →  AppOnWin
  已完成      已完成       已完成      评估可用
 ```
@@ -1068,7 +1068,7 @@ NSIS 的 `firstheader` 布局是 `+0 flags`、`+4 siginfo (0xDEADBEEF)`、`+8 si
 
 `_Columns` 是**列主序的 4 个平行数组**，不是 (table, column, name) 三元组：
 
-```
+```text
 [0n, 1n)  表名对应的字符串编号（不是 _Tables 里的位置）
 [1n, 2n)  列序号（低 15 位有效，0x8000 = 临时列）
 [2n, 3n)  列名的字符串编号
@@ -1511,7 +1511,7 @@ node bin/mac2win.mjs build ./app --no-verify
 
 **预检的输出长什么样**：
 
-```
+```text
 ✓ 宿主操作系统：macOS 27.0.0（arm64）
 ✓ 宿主 CPU 架构：arm64（Apple Silicon）
 ✓ Node 版本：v22.22.2
@@ -1575,7 +1575,7 @@ open "$HOME/Applications/MyApp (Win).app"
 
 `install` 命令完成后会输出：
 
-```
+```text
 应用包    /Users/u/Applications/MyApp (Win).app
 类型      nsis
 安装目录  drive_c/Wacmin/MyApp
@@ -1800,7 +1800,7 @@ node contracts/validate.mjs --report /tmp/report.json --exit-code 0
 
 **配置合并顺序**（后者覆盖前者）：
 
-```
+```text
 内置默认值 → package.json 推断 → 框架推断 → 配置文件 → 命令行参数
 ```
 
@@ -1849,7 +1849,7 @@ node contracts/validate.mjs --report /tmp/report.json --exit-code 0
 
 **共享层目录**（`WEXE_HOME` 可整体重定向）：
 
-```
+```text
 ~/Library/Application Support/wexe/
 ├── layers/
 │   ├── base/            # Windows 骨架（已含全套 VC++ / ATL）
@@ -2171,7 +2171,7 @@ wepack recipe rm <key>                # 删除配方（移到废纸篓，可恢�
 
 ### 11.1 仓库结构
 
-```
+```text
 Wacmin/
 ├── contracts/                 共享契约（唯一真源）
 │   ├── exit-codes.json        统一退出码
@@ -2263,7 +2263,7 @@ Wacmin/
 
 ### 11.2 产物结构：ExeOnMac 的 `.app`
 
-```
+```text
 {应用名} (Win).app/
 └── Contents/
     ├── Info.plist                       # 必含
@@ -2311,7 +2311,7 @@ Wacmin/
 
 **`install.log` 的格式**：纯文本 UTF-8，每行一个事件：
 
-```
+```text
 [YYYY-MM-DDTHH:MM:SSZ] <level> <event> <detail>
 ```
 
@@ -2333,7 +2333,7 @@ Wacmin/
 
 **图标生成链路**：
 
-```
+```text
 .ico / .exe 资源
   → 解析 ICONDIR，取最大尺寸帧（PNG 帧直接写出，BMP 帧补文件头）
   → sips 转 PNG，缩放到 1024
@@ -2348,7 +2348,7 @@ Wacmin/
 
 ### 11.3 产物结构：Mac2Win 的输出
 
-```
+```text
 <项目>/
 └── dist-mac2win/
     ├── 你的应用-1.0.0-x86-setup.exe      # NSIS 安装包（默认）
@@ -2360,7 +2360,7 @@ Wacmin/
 
 **安装包内部结构**（NSIS 载荷）：
 
-```
+```text
 $INSTDIR/
 ├── node.exe              # 或改名为启动器名
 ├── bootstrap.mjs         # 启动器
@@ -2375,7 +2375,7 @@ $INSTDIR/
 
 ### 11.4 产物结构：Win2Mac 的输出
 
-```
+```text
 <out>/
 └── 我的应用.app/
     └── Contents/
@@ -3018,7 +3018,7 @@ grep -rn "telemetry\|analytics\|sentry\|google-analytics" \
 
 **一个必须澄清的语义**：修完后第一次跑 x64 会失败：
 
-```
+```text
 ✗ 目标架构 x64：实际是 i386，不是 x86-64
 ```
 
@@ -3176,7 +3176,7 @@ fn main() {
 
 实测命令与结果：
 
-```
+```bash
 CC_i686_pc_windows_msvc=clang-cl AR_i686_pc_windows_msvc=llvm-lib \
 XWIN_ARCH=x86 XWIN_CACHE_DIR=<干净目录> \
 cargo xwin build --target i686-pc-windows-msvc --release
@@ -3190,7 +3190,7 @@ cargo xwin build --target i686-pc-windows-msvc --release
 
 完整项目（带 `build.rs` + `tauri.conf.json` + `icons/icon.ico`）在同一个环境下：
 
-```
+```text
 thread 'main' panicked at tauri-winres-0.3.7/src/lib.rs:543:14:
 called `Result::unwrap()` on an `Err` value: NotAttempted("llvm-rc")
 ```
@@ -3215,7 +3215,7 @@ pub fn llvm_rc(executable: Cow<'static, str>) -> Result<Compiler, Cow<'static, s
 
 它要**执行** `llvm-rc /?` 并检查 stdout 里有没有 `no-preprocess` 字样。实测把 `RC` 指向一个只会 `exit 0` 的替身脚本，得到的是：
 
-```
+```text
 NotAttempted("Unknown RC compiler variant: /tmp/w06/fake-rc.sh")
 ```
 
@@ -3256,7 +3256,7 @@ if !update && xwin_arches.difference(&downloaded_arches).next().is_none() {
 
 `tauri` 的 `generate_context!()` 在**宿主**上展开，`tauri-codegen-2.7.6/src/context.rs:148` 读的是 `TAURI_ENV_TARGET_TRIPLE`，不是 `TARGET`。不设这个变量时它按宿主判定为 macOS，于是生成的代码里带上 `tauri::embed_plist::...` —— 而 `embed_plist` 在 `tauri-2.12.7/src/lib.rs:75` 被 `#[cfg(target_os = "macos")]` 门控，交叉编译到 Windows 时该门未开，报：
 
-```
+```text
 error[E0433]: cannot find `embed_plist` in `tauri`
 ```
 
@@ -3275,7 +3275,7 @@ error[E0433]: cannot find `embed_plist` in `tauri`
 
 **这是假成功。** 实测该 exe 的节表：
 
-```
+```text
 sections: [('.text', 5069064), ('.rdata', 989732), ('.data', 6888),
            ('.tls', 273), ('.reloc', 151920)]
 has .rsrc: False
@@ -3374,7 +3374,7 @@ A 的修法很直接——自内向外重签每个内层可执行文件，最后
 
 `codesign` 会把 `Contents/Resources` 下所有文件纳入资源封印。签名之后 wine 一写 prefix，封印立刻失效：
 
-```
+```text
 签名后       → codesign -v exit=0
 改写 prefix  → S.app: a sealed resource is missing or invalid   exit=1
 ```
@@ -3519,7 +3519,7 @@ cd exeonmac && python3 -m unittest discover -s tests
 
 **⑤ 一个必须与仓库缺陷区分开的现象。** 整块执行 18.2 时，末尾的 `console ... contract` 有两次报 `9 / 10`，缺的那条是 `exeonmac doctor`「没有输出可解析的 JSON 报告（退出码 1）」；但单独重跑同一条命令稳定 `10 / 10`（连跑 5 次），`wepack doctor --report` 单独跑 12 次也稳定退 0。抓到 stderr 后才定性：
 
-```
+```text
 [safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":10,"threshold":10,
  "targets":["/Users/.../Application Support/wexe/.doctor-probe"]}
 ```
@@ -3702,7 +3702,7 @@ report.checks.append(Check("prefix.valid", not prefix_problems,
 
 **① 问题形态。** `overflow-wrap: anywhere` 解决了「长串撑破容器」，代价是**断在任意字符之间**。实测 375px 下，139 字符的深目录路径被断成 4–5 行，断点落在词正中间：
 
-```
+```text
 /very-long-directory-name/.../Framewo|rks/Electron/run|time.tar.zst
 把 macOS 应用打包成 Windows 可执行文件：…/Electr|on/runtime.tar.zst
 ```
@@ -3783,7 +3783,7 @@ report.checks.append(Check("prefix.valid", not prefix_problems,
 
 差别在事件序列：**`Enter` 是 keydown → click → keyup 三步**。click 里把按钮设成 `disabled`，元素立刻不再是焦点目标，浏览器把焦点退回文档根，紧接着的 `keyup` 已无接收者。程序化 `.click()` 没有后续 keyup，所以复现不出来 —— **这就是这条缺陷此前所有测试都绿着的原因**。焦点轨迹实测（`focusin` / `focusout` 全程记录）：
 
-```
+```text
 修复后： in:section#contract-panel  →  out→:section#contract-panel
 修复前： out→:body                 →  in:section#contract-panel
 ```
@@ -3833,7 +3833,7 @@ report.checks.append(Check("prefix.valid", not prefix_problems,
 
 **① 缺陷：35 字节的纯文本照样判健康。** 造一个健康 prefix，把 `system.reg` 换成一行 `this is not a registry`（35 字节）：
 
-```
+```text
 validate_prefix(...)     ->  []                          # 判定健康
 wine64 cmd /c "echo hi"  ->  rc=1
     system.reg is not a valid registry file
@@ -3909,7 +3909,7 @@ wine64 cmd /c "echo hi"  ->  rc=1
 
 **① 症状：跑单个测试类就崩，而全量按字母序跑却没事。** `cd exeonmac && python3 -m unittest tests.test_phase2.TestCliPhase2` 得到：
 
-```
+```text
 Ran 7 tests in 1.285s
 FAILED (errors=2)
 RuntimeError: ISCC 编译失败（退出码 0）：
@@ -3930,7 +3930,7 @@ RuntimeError: ISCC 编译失败（退出码 0）：
 
 **④ 顺带让报错说清是哪一种失败。** `fixtures.demo_inno_real()` 原来对「编译失败」与「wine 什么也没做」用同一句话。现在分开：
 
-```
+```text
 ISCC 退出码 0 但没生成产物 —— 这个 wine 什么也没做：
   wine = /tmp/.../wexe/runtime/wine/bin/wine64
   WEXE_HOME = /tmp/...
@@ -4003,7 +4003,7 @@ SAMPLE_NSIS = os.environ.get("WEXE_SAMPLE_NSIS") or str(fixtures.demo_nsis() or 
 
 `demo_nsis()` 会跑 `makensis`。用哨兵脚本实测（PATH 前置一个「被调用就留痕」的假 `makensis`）：
 
-```
+```bash
 $ python3 -c "import tests.test_phase3"     → marker 存在
 $ python3 -c "import tests.test_phase2"     → marker 存在
 RuntimeError: makensis 编译失败（退出码 0）：
@@ -4082,7 +4082,7 @@ RuntimeError: makensis 编译失败（退出码 0）：
 
 **6/6 复现**。日志尾巴是这样的（完整、无异常）：
 
-```
+```text
 [04:59:18Z] launch start: .../Note (Win).app
 [04:59:18Z] app=Note entry=drive_c/windows/notepad.exe
 [04:59:18Z] runtime ready: .../runtime/wine/bin/wine64
@@ -4176,7 +4176,7 @@ RuntimeError: makensis 编译失败（退出码 0）：
 
 `FontSubstitution.apply` 写出的 `fontsub.reg` 用的是 wine **内部格式**：
 
-```
+```text
 WINE REGISTRY Version 2
 [Software\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes]
 "Microsoft YaHei"="PingFang SC"
@@ -4195,7 +4195,7 @@ WINE REGISTRY Version 2
 
 把首行改为 `Windows Registry Editor Version 5.00`、键路径改单反斜杠并带 `HKEY_CURRENT_USER\` 全名，同一条命令：
 
-```
+```bash
 $ wine64 reg query "HKCU\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes"
 HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes
     Microsoft YaHei    REG_SZ    PingFang SC
@@ -4208,7 +4208,7 @@ HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes
 
 用 `launcher/build.sh` 编译的真实 launcher 装配成 `.app`（base 层 + `notepad.exe` + `font_map` 两条），`WEXE_HOME` 指到临时目录，启动后读 `launcher.log`：
 
-```
+```bash
 runtime ready: .../runtime/wine/bin/wine64
 fontsub 已导入 2 条替换
 wine 已启动 pid=88702
@@ -4280,7 +4280,7 @@ v1 的错在于测的是「注册表里有没有」，不是「这次写没写�
 
 15.23 修完的 launcher 跑真实 `.app`，日志是干净的：
 
-```
+```bash
 fontsub 已导入 2 条替换
 wine 已启动 pid=18519
 ```
@@ -4307,7 +4307,7 @@ wine 已启动 pid=18519
 
 `substituting` 那一行的原文（HKLM 组）：
 
-```
+```text
 00f8:trace:font:find_matching_face substituting L"Microsoft YaHei",1 -> L"PingFang SC",1
 00f8:trace:font:select_font Chosen: L"PingFang SC Regular" (L"\\??\\Z:\\System\\Library\...\\PingFang.ttc"/0x0:3)
 ```
@@ -4316,7 +4316,7 @@ wine 已启动 pid=18519
 
 不是「HKCU 优先级低」，是**没有代码去读**。在 `lib/wine/x86_64-unix/win32u.so` 里按 UTF-16 扫字符串，能命中的只有：
 
-```
+```text
 \Registry\Machine\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes
 ```
 
@@ -4484,7 +4484,7 @@ wine 已启动 pid=18519
 
 提取逻辑的关键一条：**派生接口必须累计基接口占用的槽位**。`IDWriteFontFamily : public IDWriteFontList`，后者占 slot 3–5，所以 `GetFamilyNames` 是 **6** 不是 3 —— 15.25 就是在这里错过一次。`--self-test` 用一份合成的假头文件守住这条，不需要 SDK，任何机器上都会真跑：
 
-```
+```text
 ✓ 基接口 BaseCount: 3
 ✓ 基接口 BaseGet: 4
 ✓ 派生 DerivedFirst: 5     # = 3 + 基接口 2 个方法
@@ -4696,7 +4696,7 @@ wine 已启动 pid=18519
 
 真实 wine-11.21 复现（同一 prefix，先正确导入一次让键存在，再用 wine 内部格式再导一次 —— `regedit /S` 对那种格式退出码 0、stderr 空、零写入）：
 
-```
+```text
 第一轮：正确格式导入       reg query rc=0  含 NoClose=True
 第二轮：坏格式（零写入）    regedit rc=0  stderr=''
                           reg query rc=0  含 NoClose=True   ← 键是第一轮的
@@ -4817,7 +4817,7 @@ if len(data) < 512 or data[:8] != MAGIC:
 
 修完 `pe.py`，`detect` 的输出变成这样：
 
-```
+```text
 - PE 解析失败：文件过短：32 字节，连 DOS 头（64 字节）都不够 —— 文件可能未下载完或被截断
 - 非 PE、非 CFB，无法归类          ← 上一句刚说「PE 解析失败」，这句说「不是 PE」
 ```
@@ -5159,7 +5159,7 @@ node console/bin/wacmin-console.mjs contract
 
 沿用现有历史风格：**一句话说清改了什么，不写「修复了一些问题」**。
 
-```
+```text
 校验未完成的提示改由 report.blockers 驱动
 7-Zip：显式指定的路径不再被静默跳过
 doctor：不再把能用的 7-Zip 报成未安装，并把逐项结果放进 JSON
@@ -5184,28 +5184,6 @@ git log --oneline -- console/
 | 仓库 | <https://github.com/ntars/Wacmin> |
 | 问题反馈 | <https://github.com/ntars/Wacmin/issues> |
 | 邮箱 | <ntars@qq.com> · <ntarsx@163.com> |
-
----
-
-## 十八点五、发布验收清单
-
-本章是「能不能交付」的唯一清单。命令均从仓库根目录执行；每项都必须给出证据，不接受「看起来没问题」。
-
-| # | 验收项 | 命令 / 动作 | 通过标准 |
-|---|---|---|---|
-| 1 | 契约与文档自洽 | `node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node console/bin/wacmin-console.mjs contract` | 三条命令退出码 0；12.1 计数与两版 README 一致 |
-| 2 | 四方向入口健康 | `node console/bin/wacmin-console.mjs doctor` | 四方向均 `ok: true` |
-| 3 | ExeOnMac 依赖齐全 | `cd exeonmac && python3 tests/check_deps.py` | 退出码 0，输出「依赖齐全」 |
-| 3b | 一键执行本章 | `node contracts/acceptance.mjs`；实测产物留在仓库根的 `.acceptance/` 时加 `--artifacts` | 所有项 `PASS`，末行 `16/16 passed`（无产物时相应项自动跳过） |
-| 4 | 全量自动化测试 | 第 18.2 节的七条测试命令 | 全部退出码 0；`fail=0` 且 `skipped=0`；ExeOnMac 为 `Ran 552 tests / OK` |
-| 5 | Mac2Win 发布产物 | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | 产出 `e2e-1.0.0-x86-setup.exe`（约 20 MB），报告合规 |
-| 6 | Mac2Win 产物复核 | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | 十二项校验全绿，含载荷哈希逐文件比对 |
-| 7 | ExeOnMac 发布产物 | `cd exeonmac && python3 -m wepack build <安装包> --out /tmp/apps` | 退出码 0，输出「校验」十项全 `[OK]`，`Info.plist` 合法 |
-| 8 | 交付边界知情 | 对照第 17 章 | AppOnWin、Rust 壳的资源编译、签名与公证的状态必须按原文表述，不得写成「已完成」 |
-
-**环境说明（2026-11-23，本机 arm64 / macOS 27.2.1 实测）**：Wine 用 `wepack runtime install --archive <本地 Wine tar.xz>` 安装到 `~/Library/Application Support/wexe/runtime/wine`，base 层用 `wepack layers build base` 构建；`makensis` / `7zz` / `innoextract` 通过 Homebrew bottle 安装。Inno Setup 6.0.5 的 ISCC 工具链由测试夹具首次运行时自动下载到 `~/.cache/wexe-toolchain`。DirectWrite 探针需先跑 `exeonmac/tools/dwrite-probe/build.sh`（依赖 Xcode CLT 的 clang 与 rust-lld 的 `lld-link` 兼容入口）。CI 使用 `brew install makensis innoextract` 与缓存，不要求人工预置这些本机路径。
-
-**已知交付边界**：AppOnWin 在 Windows + WSL2 + Darling 环境才有运行结论；macOS/iOS 签名与公证需开发者账号与证书；ExeOnMac 产物因 prefix 在 bundle 内被原地写，当前布局下不能做稳定的包签名。以上不是失败项 —— 清单要求它们在第 17 章中被如实标注，不得隐瞒。
 
 ---
 
@@ -5514,6 +5492,28 @@ git push -u origin main
 | 8 | 是否同时保护自身版权并尊重他人版权 | 第 19 章声明自身版权与商标；`NOTICE` 声明他人版权与再分发义务 |
 | 9 | 是否提供与中文版同步的 `README_EN.md`，两版顶部语言切换链接 | 是。两版章节标题逐一对应，顶部互链 |
 | 10 | `NOTICE` 的法律文本是否保留英文原文，信息是否与 README 一致 | 是。MIT 免责声明逐字保留英文原文，依赖清单与第 6 章一致 |
+
+---
+
+## 附录 D、发布验收清单
+
+本附录是「能不能交付」的唯一清单。命令均从仓库根目录执行；每项都必须给出证据，不接受「看起来没问题」。
+
+| # | 验收项 | 命令 / 动作 | 通过标准 |
+|---|---|---|---|
+| 1 | 契约与文档自洽 | `node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node console/bin/wacmin-console.mjs contract` | 三条命令退出码 0；12.1 计数与两版 README 一致 |
+| 2 | 四方向入口健康 | `node console/bin/wacmin-console.mjs doctor` | 四方向均 `ok: true` |
+| 3 | ExeOnMac 依赖齐全 | `cd exeonmac && python3 tests/check_deps.py` | 退出码 0，输出「依赖齐全」 |
+| 3b | 一键执行本章 | `node contracts/acceptance.mjs`；实测产物留在仓库根的 `.acceptance/` 时加 `--artifacts` | 所有项 `PASS`，末行 `16/16 passed`（无产物时相应项自动跳过） |
+| 4 | 全量自动化测试 | 第 18.2 节的七条测试命令 | 全部退出码 0；`fail=0` 且 `skipped=0`；ExeOnMac 为 `Ran 552 tests / OK` |
+| 5 | Mac2Win 发布产物 | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | 产出 `e2e-1.0.0-x86-setup.exe`（约 20 MB），报告合规 |
+| 6 | Mac2Win 产物复核 | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | 十二项校验全绿，含载荷哈希逐文件比对 |
+| 7 | ExeOnMac 发布产物 | `cd exeonmac && python3 -m wepack build <安装包> --out /tmp/apps` | 退出码 0，输出「校验」十项全 `[OK]`，`Info.plist` 合法 |
+| 8 | 交付边界知情 | 对照第 17 章 | AppOnWin、Rust 壳的资源编译、签名与公证的状态必须按原文表述，不得写成「已完成」 |
+
+**环境说明（2026-11-23，本机 arm64 / macOS 27.2.1 实测）**：Wine 用 `wepack runtime install --archive <本地 Wine tar.xz>` 安装到 `~/Library/Application Support/wexe/runtime/wine`，base 层用 `wepack layers build base` 构建；`makensis` / `7zz` / `innoextract` 通过 Homebrew bottle 安装。Inno Setup 6.0.5 的 ISCC 工具链由测试夹具首次运行时自动下载到 `~/.cache/wexe-toolchain`。DirectWrite 探针需先跑 `exeonmac/tools/dwrite-probe/build.sh`（依赖 Xcode CLT 的 clang 与 rust-lld 的 `lld-link` 兼容入口）。CI 使用 `brew install makensis innoextract` 与缓存，不要求人工预置这些本机路径。
+
+**已知交付边界**：AppOnWin 在 Windows + WSL2 + Darling 环境才有运行结论；macOS/iOS 签名与公证需开发者账号与证书；ExeOnMac 产物因 prefix 在 bundle 内被原地写，当前布局下不能做稳定的包签名。以上不是失败项 —— 清单要求它们在第 17 章中被如实标注，不得隐瞒。
 
 ---
 

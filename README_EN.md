@@ -25,7 +25,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 
 ## 1. Name and Positioning
 
-> **仓库描述 / Description**：`Wacmin：Mac 与 Windows 之间双向打包与双向运行；前三项可发布，第四项为实验性。 | Wacmin: packaging and running both ways between Mac and Windows; three directions releasable, the fourth experimental.`
+> **仓库描述 / Description**：`Wacmin：Mac 与 Windows 之间双向打包与双向运行——Mac 应用打包到 Windows、Windows 应用打包到 Mac，并开放 MCP 接入；前三项可发布，第四项为实验性。 | Wacmin: packaging and running both ways between Mac and Windows — three directions releasable, the fourth experimental.`
 >
 > **话题标签 / Topics**（20 个，仅英文）： `apple-silicon` `apponwin` `arm64` `compatibility-layer` `cross-compilation` `cross-platform` `developer-tools` `electron` `exeonmac` `interop` `mac2win` `macos` `mcp` `packaging` `tauri` `win2mac` `windows` `windows-installer` `wine` `x86`
 
@@ -443,7 +443,7 @@ Measured: **80 of 83** dependency packages carried their own `node_modules`. Tha
 - **Differentiation**: Most approaches stop here and take the "browser UI + Node runtime" fallback. This project implements both: the fallback route is the default, and `buildRustShell: true` selects the native shell.
 - **Evidence** (2026-11, M-series Mac / arm64):
 
-```
+```bash
 rustc 1.100.0 · cargo-xwin 0.23.1
 cargo xwin build --target i686-pc-windows-msvc --release
 → rsprobe.exe  92 KB  PE32 / i386 / windows-gui  entrypoint 69304  verify ok
@@ -572,7 +572,7 @@ In other words: `font_map` fixes the display problem when software hard-codes Mi
 
 **Correcting a mistake I made last round**: an earlier note claimed "`fontreg` registered 4 entries". That was a misreading. `fontreg` **does not exist** in wine 11.21:
 
-```
+```bash
 $ wine fontreg
 Application could not be started, or no application associated with the specified file.
 ShellExecuteEx failed: File not found.        # exit code 1
@@ -580,7 +580,7 @@ ShellExecuteEx failed: File not found.        # exit code 1
 
 Wine **scans the directory** at startup instead, which `WINEDEBUG=+font` shows directly:
 
-```
+```text
 trace:font:unix_face_create unix_name .../drive_c/windows/fonts/WacminProbeCN.ttc, face_index 0..7
 trace:font:insert_face_in_family_list Original font L"\\??\\C:\\windows\\fonts\\Songti.ttc" is newer ...
 ```
@@ -726,7 +726,7 @@ This chapter records every non-obvious detail. Each entry corresponds to a real 
 
 #### 5.1.1 Why the ordering is what it is
 
-```
+```text
 Mac2Win  →  ExeOnMac  →  Win2Mac  →  AppOnWin
  complete     complete     complete    assessment-capable
 ```
@@ -1068,7 +1068,7 @@ Column c starts at index `c * rows` and occupies `rows` u16 values.
 
 `_Columns` is **four parallel column-major arrays**, not (table, column, name) triples:
 
-```
+```text
 [0n, 1n)  string number of the table name (not its position in _Tables)
 [1n, 2n)  column ordinal (low 15 bits meaningful; 0x8000 = temporary column)
 [2n, 3n)  string number of the column name
@@ -1511,7 +1511,7 @@ node bin/mac2win.mjs build ./app --no-verify
 
 **What preflight output looks like**:
 
-```
+```text
 ✓ Host OS: macOS 27.0.0 (arm64)
 ✓ Host CPU architecture: arm64 (Apple Silicon)
 ✓ Node version: v22.22.2
@@ -1575,7 +1575,7 @@ open "$HOME/Applications/MyApp (Win).app"
 
 After `install` completes it prints:
 
-```
+```text
 App bundle   /Users/u/Applications/MyApp (Win).app
 Type         nsis
 Install dir  drive_c/Wacmin/MyApp
@@ -1804,7 +1804,7 @@ Place `mac2win.config.json` at the project root (or `mac2win.json`; the first on
 
 **Configuration merge order** (later overrides earlier):
 
-```
+```text
 built-in defaults → package.json inference → framework inference → configuration file → command-line arguments
 ```
 
@@ -1853,7 +1853,7 @@ built-in defaults → package.json inference → framework inference → configu
 
 **Shared layer directory** (`WEXE_HOME` redirects it wholesale):
 
-```
+```text
 ~/Library/Application Support/wexe/
 ├── layers/
 │   ├── base/            # Windows skeleton (already contains the full VC++ / ATL set)
@@ -2175,7 +2175,7 @@ The transport layer follows MCP 2025-06-18 stdio: **newline-delimited JSON-RPC**
 
 ### 11.1 Repository Structure
 
-```
+```text
 Wacmin/
 ├── contracts/                 Shared contract (single source of truth)
 │   ├── exit-codes.json        Unified exit codes
@@ -2268,7 +2268,7 @@ The four directions are **mutually independent**: each direction's dependencies,
 
 ### 11.2 Artefact Structure: ExeOnMac's `.app`
 
-```
+```text
 {App Name} (Win).app/
 └── Contents/
     ├── Info.plist                       # Required
@@ -2316,7 +2316,7 @@ Keys explicitly **not** set: `LSUIElement` (setting it removes the Dock icon), `
 
 **`install.log` format**: plain text, UTF-8, one event per line:
 
-```
+```text
 [YYYY-MM-DDTHH:MM:SSZ] <level> <event> <detail>
 ```
 
@@ -2338,7 +2338,7 @@ The log contains no user file contents and no full environment dumps.
 
 **Icon generation pipeline**:
 
-```
+```text
 .ico / .exe resources
   → parse ICONDIR, take the largest frame (PNG frames written directly, BMP frames get a file header)
   → sips converts to PNG, scaled to 1024
@@ -2353,7 +2353,7 @@ Badge specification: one quarter of the main icon's size, content a white `W` or
 
 ### 11.3 Artefact Structure: Mac2Win Output
 
-```
+```text
 <project>/
 └── dist-mac2win/
     ├── your-app-1.0.0-x86-setup.exe      # NSIS installer (default)
@@ -2365,7 +2365,7 @@ Badge specification: one quarter of the main icon's size, content a white `W` or
 
 **Installer internal layout** (NSIS payload):
 
-```
+```text
 $INSTDIR/
 ├── node.exe              # Or renamed to the launcher name
 ├── bootstrap.mjs         # Launcher
@@ -2380,7 +2380,7 @@ $INSTDIR/
 
 ### 11.4 Artefact Structure: Win2Mac Output
 
-```
+```text
 <out>/
 └── My App.app/
     └── Contents/
@@ -3002,7 +3002,7 @@ Combined effect: `--target x64` produced a package claiming 64-bit but actually 
 
 **One semantic that must be clarified**: after the fix, the first x64 run fails:
 
-```
+```text
 ✗ Target architecture x64: actual is i386, not x86-64
 ```
 
@@ -3161,7 +3161,7 @@ fn main() {
 
 Measured command and result:
 
-```
+```bash
 CC_i686_pc_windows_msvc=clang-cl AR_i686_pc_windows_msvc=llvm-lib \
 XWIN_ARCH=x86 XWIN_CACHE_DIR=<clean dir> \
 cargo xwin build --target i686-pc-windows-msvc --release
@@ -3175,7 +3175,7 @@ cargo xwin build --target i686-pc-windows-msvc --release
 
 A complete project (`build.rs` + `tauri.conf.json` + `icons/icon.ico`) in the same environment:
 
-```
+```text
 thread 'main' panicked at tauri-winres-0.3.7/src/lib.rs:543:14:
 called `Result::unwrap()` on an `Err` value: NotAttempted("llvm-rc")
 ```
@@ -3200,7 +3200,7 @@ pub fn llvm_rc(executable: Cow<'static, str>) -> Result<Compiler, Cow<'static, s
 
 It **executes** `llvm-rc /?` and looks for the string `no-preprocess` in stdout. Pointing `RC` at a stub script that merely `exit 0`s yields:
 
-```
+```text
 NotAttempted("Unknown RC compiler variant: /tmp/w06/fake-rc.sh")
 ```
 
@@ -3241,7 +3241,7 @@ Fix: `checkRustEnv` gained an `x86-libs` item that inspects the **directories on
 
 `tauri`'s `generate_context!()` expands **on the host**, and `tauri-codegen-2.7.6/src/context.rs:148` reads `TAURI_ENV_TARGET_TRIPLE`, not `TARGET`. Without it the macro decides it is on macOS and emits `tauri::embed_plist::...` — but `embed_plist` in `tauri-2.12.7/src/lib.rs:75` is gated by `#[cfg(target_os = "macos")]`, so cross-compiling to Windows fails with:
 
-```
+```text
 error[E0433]: cannot find `embed_plist` in `tauri`
 ```
 
@@ -3260,7 +3260,7 @@ One tempting trick showed up during measurement: have `build.rs` skip `tauri_bui
 
 **That is a false success.** The section table of that exe:
 
-```
+```text
 sections: [('.text', 5069064), ('.rdata', 989732), ('.data', 6888),
            ('.tls', 273), ('.reloc', 151920)]
 has .rsrc: False
@@ -3359,7 +3359,7 @@ Fixing A looks simple—re-sign every inner executable from the inside out, then
 
 `codesign` seals every file under `Contents/Resources`. One wine write breaks the seal:
 
-```
+```text
 after signing   → codesign -v exit=0
 prefix written  → S.app: a sealed resource is missing or invalid   exit=1
 ```
@@ -3504,7 +3504,7 @@ After the first `cd` the working directory is already inside `mac2win/`, so the 
 
 **⑤ One phenomenon that must be told apart from a product defect.** Running the 18.2 block end to end, the final `console ... contract` reported `9 / 10` twice; the missing one was `exeonmac doctor` — "no parseable JSON report (exit code 1)". Yet running that same command alone was a stable `10 / 10` (five consecutive runs), and `wepack doctor --report` alone exited 0 twelve times in a row. Only stderr revealed the cause:
 
-```
+```text
 [safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":10,"threshold":10,
  "targets":["/Users/.../Application Support/wexe/.doctor-probe"]}
 ```
@@ -3687,7 +3687,7 @@ The narrowest is `exeonmac`'s "层" (layers) button at **29×24px**. The four di
 
 **① The shape of the problem.** `overflow-wrap: anywhere` solved "a long string bursts the container", at the cost of **breaking between arbitrary characters**. At 375px, a 139-character deep directory path was split into 4–5 lines, with break points landing inside words:
 
-```
+```text
 /very-long-directory-name/.../Framewo|rks/Electron/run|time.tar.zst
 把 macOS 应用打包成 Windows 可执行文件：…/Electr|on/runtime.tar.zst
 ```
@@ -3768,7 +3768,7 @@ Closing the panel also drops focus to `<body>`. Three separate losses of positio
 
 The difference is the event sequence: **`Enter` is keydown → click → keyup**. Setting `disabled` inside click makes the element stop being a focus target, so the browser returns focus to the document root, and the keyup that follows has no receiver. A programmatic `.click()` has no trailing keyup, which is why this never reproduced — **and why every existing test was green**. A full focus trace (`focusin` / `focusout`) shows it directly:
 
-```
+```text
 Fixed:   in:section#contract-panel  →  out→:section#contract-panel
 Before:  out→:body                 →  in:section#contract-panel
 ```
@@ -3818,7 +3818,7 @@ The first three stages did not regress in the same run: horizontal overflow 0px 
 
 **① The defect: 35 bytes of plain text passed as healthy.** Building a healthy prefix and replacing `system.reg` with a single line, `this is not a registry` (35 bytes):
 
-```
+```text
 validate_prefix(...)     ->  []                          # judged healthy
 wine64 cmd /c "echo hi"  ->  rc=1
     system.reg is not a valid registry file
@@ -3894,7 +3894,7 @@ In other words, "restart suppression" had never taken effect, while the log kept
 
 **① Symptom: running one test class crashes, while a full run in alphabetical order is fine.** `cd exeonmac && python3 -m unittest tests.test_phase2.TestCliPhase2` gives:
 
-```
+```text
 Ran 7 tests in 1.285s
 FAILED (errors=2)
 RuntimeError: ISCC 编译失败（退出码 0）：
@@ -3915,7 +3915,7 @@ RuntimeError: ISCC 编译失败（退出码 0）：
 
 **④ The error message now says which failure it is.** `fixtures.demo_inno_real()` used one sentence for both "compilation failed" and "wine did nothing". Now they are separated:
 
-```
+```text
 ISCC exited 0 but produced no artifact — this wine did nothing:
   wine = /tmp/.../wexe/runtime/wine/bin/wine64
   WEXE_HOME = /tmp/...
@@ -3988,7 +3988,7 @@ SAMPLE_NSIS = os.environ.get("WEXE_SAMPLE_NSIS") or str(fixtures.demo_nsis() or 
 
 `demo_nsis()` runs `makensis`. Measured with a sentinel script (a fake `makensis` prepended to PATH that leaves a mark when called):
 
-```
+```bash
 $ python3 -c "import tests.test_phase3"     → marker present
 $ python3 -c "import tests.test_phase2"     → marker present
 RuntimeError: makensis 编译失败（退出码 0）：
@@ -4067,7 +4067,7 @@ Same probe as 15.14 (real base layer + real wine + real launcher), only the timi
 
 **6/6 reproduced.** The log tail looks like this (complete, no errors):
 
-```
+```text
 [04:59:18Z] launch start: .../Note (Win).app
 [04:59:18Z] app=Note entry=drive_c/windows/notepad.exe
 [04:59:18Z] runtime ready: .../runtime/wine/bin/wine64
@@ -4161,7 +4161,7 @@ Restored afterwards: 5/5 green.
 
 `FontSubstitution.apply` wrote `fontsub.reg` in wine's **internal** format:
 
-```
+```text
 WINE REGISTRY Version 2
 [Software\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes]
 "Microsoft YaHei"="PingFang SC"
@@ -4180,7 +4180,7 @@ Clean exit code, clean stderr, zero keys written. The launcher log still said "f
 
 Changing the first line to `Windows Registry Editor Version 5.00`, the key path to single backslashes with the full `HKEY_CURRENT_USER\` root, and re-running the same command:
 
-```
+```text
 HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes
     Microsoft YaHei    REG_SZ    PingFang SC
     SimSun    REG_SZ    Songti SC
@@ -4192,7 +4192,7 @@ HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes
 
 A real launcher built by `launcher/build.sh`, assembled into an `.app` (base layer + `notepad.exe` + two `font_map` entries), `WEXE_HOME` pointed at a temp dir:
 
-```
+```bash
 runtime ready: .../runtime/wine/bin/wine64
 fontsub 已导入 2 条替换
 wine 已启动 pid=88702
@@ -4264,7 +4264,7 @@ Replaced with an explicit `announce: Bool = false` parameter that only `WineRunn
 
 The launcher fixed in 15.23, run against a real `.app`, logs cleanly:
 
-```
+```bash
 fontsub 已导入 2 条替换
 wine 已启动 pid=18519
 ```
@@ -4291,7 +4291,7 @@ Same base layer (382 MB), same wine-11.21, changing only the root key and the wr
 
 The `substituting` lines from the HKLM group:
 
-```
+```text
 00f8:trace:font:find_matching_face substituting L"Microsoft YaHei",1 -> L"PingFang SC",1
 00f8:trace:font:select_font Chosen: L"PingFang SC Regular" (L"\\??\\Z:\\System\\Library\...\\PingFang.ttc"/0x0:3)
 ```
@@ -4300,7 +4300,7 @@ The `substituting` lines from the HKLM group:
 
 It is not "HKCU has lower priority" — **no code reads it**. Scanning `lib/wine/x86_64-unix/win32u.so` for UTF-16 strings turns up only:
 
-```
+```text
 \Registry\Machine\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes
 ```
 
@@ -4468,7 +4468,7 @@ This round does three things: move the probe into `exeonmac/tools/dwrite-probe/`
 
 One critical rule in the extraction: **a derived interface accumulates the slots its base occupies**. `IDWriteFontFamily : public IDWriteFontList`, and the latter takes slots 3–5, so `GetFamilyNames` is **6**, not 3 — the exact mistake 15.25 made. `--self-test` guards this with a synthetic header, needs no SDK, and therefore really runs on any machine:
 
-```
+```text
 ✓ base BaseCount: 3
 ✓ base BaseGet: 4
 ✓ derived DerivedFirst: 5     # = 3 + the base's two methods
@@ -4664,7 +4664,7 @@ The other two hits are reads/verification, not writes (`package/verify.py` check
 
 Reproduced on real wine-11.21 (same prefix: import once correctly so the key exists, then import again using wine's internal storage format — `regedit /S` exits 0, empty stderr, zero writes):
 
-```
+```text
 run 1: correct format          reg query rc=0  contains NoClose=True
 run 2: bad format (0 writes)   regedit rc=0  stderr=''
                               reg query rc=0  contains NoClose=True   ← the key is run 1's
@@ -4801,7 +4801,7 @@ This one is especially unfortunate — the same file **already had** `CfbTruncat
 
 With `pe.py` fixed, `detect` printed:
 
-```
+```text
 - PE 解析失败：文件过短：32 字节，连 DOS 头（64 字节）都不够 —— 文件可能未下载完或被截断
 - 非 PE、非 CFB，无法归类          ← the line above says PE parsing failed; this says "not a PE"
 ```
@@ -5144,7 +5144,7 @@ Changing code means changing documentation, in the same commit. Specific require
 
 Following the existing history style: **one sentence stating what changed, never "fixed some issues"**.
 
-```
+```text
 Drive the incomplete-verification message from report.blockers
 7-Zip: an explicitly specified path is no longer silently skipped
 doctor: no longer reports a working 7-Zip as missing, and puts per-item results into JSON
@@ -5169,28 +5169,6 @@ git log --oneline -- console/
 | Repository | <https://github.com/ntars/Wacmin> |
 | Issue tracker | <https://github.com/ntars/Wacmin/issues> |
 | Email | <ntars@qq.com> · <ntarsx@163.com> |
-
----
-
-## 18.5 Release Acceptance Checklist
-
-This chapter is the only checklist for "can it be shipped". Run commands from the repository root. Every item needs evidence; "looks fine" is not evidence.
-
-| # | Item | Command / action | Pass criteria |
-|---|---|---|---|
-| 1 | Contract and doc consistency | `node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node console/bin/wacmin-console.mjs contract` | All exit 0; section 12.1 counts and both READMEs agree |
-| 2 | Four entry points healthy | `node console/bin/wacmin-console.mjs doctor` | All four directions report `ok: true` |
-| 3 | ExeOnMac dependencies | `cd exeonmac && python3 tests/check_deps.py` | Exit 0, prints "dependencies complete" |
-| 3b | One-command execution | `node contracts/acceptance.mjs`; add `--artifacts` when real artefacts are present in the repo-root `.acceptance/` | Every item reports `PASS`, final line `16/16 passed` (artefact items auto-skip when absent) |
-| 4 | Full automated tests | The seven test commands in 18.2 | All exit 0; `fail=0` and `skipped=0`; ExeOnMac reports `Ran 552 tests / OK` |
-| 5 | Mac2Win release artefact | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | Produces `e2e-1.0.0-x86-setup.exe` (~20 MB); report validates |
-| 6 | Mac2Win artefact re-check | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | All twelve checks pass, including per-file payload hashes |
-| 7 | ExeOnMac release artefact | `cd exeonmac && python3 -m wepack build <installer> --out /tmp/apps` | Exit 0, all ten `[OK]` checks, valid `Info.plist` |
-| 8 | Delivery boundaries understood | Compare with chapter 17 | AppOnWin, the Rust shell resource step, signing and notarisation must keep their original status wording |
-
-**Environment note (verified 2026-11-23 on arm64 / macOS 27.2.1)**: Wine was installed with `wepack runtime install --archive <local Wine tar.xz>` into `~/Library/Application Support/wexe/runtime/wine`; the base layer was built with `wepack layers build base`; `makensis` / `7zz` / `innoextract` came from Homebrew bottles. The Inno Setup 6.0.5 ISCC toolchain is downloaded on first use by the fixture into `~/.cache/wexe-toolchain`. The DirectWrite probe requires `exeonmac/tools/dwrite-probe/build.sh` first (Xcode CLT clang plus an `lld-link`-compatible rust-lld entry point). CI uses `brew install makensis innoextract` and caches, so no manually preinstalled machine-specific paths are required.
-
-**Known delivery boundaries**: AppOnWin needs Windows + WSL2 + Darling for a runtime verdict; macOS/iOS signing and notarisation need a developer account and certificates; ExeOnMac's bundle writes its prefix in place, so stable package signing is not available in the current layout. These are not failures: the checklist requires them to be stated accurately in chapter 17.
 
 ---
 
@@ -5496,6 +5474,28 @@ Responding item by item to the ten requirements in chapter 5 of `README提示词
 | 8 | Both own copyright protected and others' respected | Chapter 19 states own copyright and trademarks; `NOTICE` states others' copyright and redistribution obligations |
 | 9 | `README_EN.md` synchronised with the Chinese version, language links at the top of both | Yes. Section headings correspond one-to-one; both link to each other at the top |
 | 10 | Legal text in `NOTICE` retains the English original and matches the README | Yes. The MIT warranty disclaimer is retained verbatim in English; the dependency list matches chapter 6 |
+
+---
+
+## Appendix D: Release Acceptance Checklist
+
+This appendix is the only checklist for "can it be shipped". Run commands from the repository root. Every item needs evidence; "looks fine" is not evidence.
+
+| # | Item | Command / action | Pass criteria |
+|---|---|---|---|
+| 1 | Contract and doc consistency | `node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node console/bin/wacmin-console.mjs contract` | All exit 0; section 12.1 counts and both READMEs agree |
+| 2 | Four entry points healthy | `node console/bin/wacmin-console.mjs doctor` | All four directions report `ok: true` |
+| 3 | ExeOnMac dependencies | `cd exeonmac && python3 tests/check_deps.py` | Exit 0, prints "dependencies complete" |
+| 3b | One-command execution | `node contracts/acceptance.mjs`; add `--artifacts` when real artefacts are present in the repo-root `.acceptance/` | Every item reports `PASS`, final line `16/16 passed` (artefact items auto-skip when absent) |
+| 4 | Full automated tests | The seven test commands in 18.2 | All exit 0; `fail=0` and `skipped=0`; ExeOnMac reports `Ran 552 tests / OK` |
+| 5 | Mac2Win release artefact | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | Produces `e2e-1.0.0-x86-setup.exe` (~20 MB); report validates |
+| 6 | Mac2Win artefact re-check | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | All twelve checks pass, including per-file payload hashes |
+| 7 | ExeOnMac release artefact | `cd exeonmac && python3 -m wepack build <installer> --out /tmp/apps` | Exit 0, all ten `[OK]` checks, valid `Info.plist` |
+| 8 | Delivery boundaries understood | Compare with chapter 17 | AppOnWin, the Rust shell resource step, signing and notarisation must keep their original status wording |
+
+**Environment note (verified 2026-11-23 on arm64 / macOS 27.2.1)**: Wine was installed with `wepack runtime install --archive <local Wine tar.xz>` into `~/Library/Application Support/wexe/runtime/wine`; the base layer was built with `wepack layers build base`; `makensis` / `7zz` / `innoextract` came from Homebrew bottles. The Inno Setup 6.0.5 ISCC toolchain is downloaded on first use by the fixture into `~/.cache/wexe-toolchain`. The DirectWrite probe requires `exeonmac/tools/dwrite-probe/build.sh` first (Xcode CLT clang plus an `lld-link`-compatible rust-lld entry point). CI uses `brew install makensis innoextract` and caches, so no manually preinstalled machine-specific paths are required.
+
+**Known delivery boundaries**: AppOnWin needs Windows + WSL2 + Darling for a runtime verdict; macOS/iOS signing and notarisation need a developer account and certificates; ExeOnMac's bundle writes its prefix in place, so stable package signing is not available in the current layout. These are not failures: the checklist requires them to be stated accurately in chapter 17.
 
 ---
 

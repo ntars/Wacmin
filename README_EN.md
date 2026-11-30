@@ -5499,7 +5499,7 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 
 ---
 
-**Last updated**: 2026-11-15 · reflecting the repository's current `main` branch
+**Last updated**: 2026-11-30 · the release acceptance checklist moved from the middle of the body to Appendix D, restoring the 20-chapter order
 
 ---
 

@@ -128,6 +128,36 @@ jobs:
           [ -n "$lld" ] || { echo "找不到 rust-lld"; exit 1; }
           ln -sf "$lld" "$cache/lld-link"
           sh tools/dwrite-probe/build.sh
+      - name: 诊断宿主字体
+        if: always()
+        continue-on-error: true
+        run: |
+          BASE="$HOME/Library/Application Support/wexe/layers/base"
+          {
+            echo "=== 宿主字体文件 ==="
+            ls -l /System/Library/Fonts/PingFang.ttc 2>&1 | head -3
+            ls /System/Library/Fonts 2>&1 | head -8
+            echo "=== base 的 system.reg 里的宿主字体登记 ==="
+            reg="$BASE/drive_c/windows/system.reg"
+            echo "登记条数: $(grep -c 'Library..Fonts' "$reg" 2>/dev/null)"
+            echo "PingFang 条数: $(grep -c 'PingFang' "$reg" 2>/dev/null)"
+            grep -o 'PingFang[^"]*' "$reg" 2>/dev/null | sort -u | head -10
+          } > "$GITHUB_WORKSPACE/diag-fonts.txt" 2>&1
+          cd exeonmac
+          python3 - >> "$GITHUB_WORKSPACE/diag-fonts.txt" 2>&1 <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+import importlib.util
+spec = importlib.util.spec_from_file_location("dwrun", Path("tools/dwrite-probe/run.py"))
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+r = m.run_group("N", None, keep_prefix=False)
+print("=== 探针 N 组 ===")
+print("ok:", r.get("ok"), "familyCount:", r.get("familyCount"), "exitCode:", r.get("exitCode"))
+print("families:", json.dumps(r.get("families"), ensure_ascii=False)[:1500])
+print("raw 尾 800:", (r.get("raw") or "")[-800:])
+PY
+          true
       - name: 取证
         if: always()
         shell: bash
@@ -150,6 +180,7 @@ jobs:
           echo "GATE_RC=$?" >> "$W/diag-gate.txt"
           {
             echo '=== check_deps ==='; cat "$W/diag-deps.txt"
+            echo '=== 字体诊断 ==='; cat "$W/diag-fonts.txt"
             echo '=== 每模块计数 ==='; cat "$W/diag-mods.txt"
             echo '=== skipped 行 ==='; cat "$W/diag-skip.txt"
             echo '=== FAIL/ERROR ==='; grep -n -A12 'FAIL:\|ERROR:' "$log" | head -160

@@ -144,19 +144,7 @@ jobs:
             grep -o 'PingFang[^"]*' "$reg" 2>/dev/null | sort -u | head -10
           } > "$GITHUB_WORKSPACE/diag-fonts.txt" 2>&1
           cd exeonmac
-          python3 - >> "$GITHUB_WORKSPACE/diag-fonts.txt" 2>&1 <<'PY'
-import json, sys
-from pathlib import Path
-sys.path.insert(0, str(Path.cwd()))
-import importlib.util
-spec = importlib.util.spec_from_file_location("dwrun", Path("tools/dwrite-probe/run.py"))
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-r = m.run_group("N", None, keep_prefix=False)
-print("=== 探针 N 组 ===")
-print("ok:", r.get("ok"), "familyCount:", r.get("familyCount"), "exitCode:", r.get("exitCode"))
-print("families:", json.dumps(r.get("families"), ensure_ascii=False)[:1500])
-print("raw 尾 800:", (r.get("raw") or "")[-800:])
-PY
+          python3 -c 'import json,sys,importlib.util; from pathlib import Path; sys.path.insert(0,str(Path.cwd())); spec=importlib.util.spec_from_file_location("dwrun", Path("tools/dwrite-probe/run.py")); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); r=m.run_group("N", None, keep_prefix=False); print("=== 探针 N 组 ==="); print("ok:", r.get("ok"), "familyCount:", r.get("familyCount"), "exitCode:", r.get("exitCode")); print("families:", json.dumps(r.get("families"), ensure_ascii=False)[:1500]); print("raw:", (r.get("raw") or "")[-800:])' >> "$GITHUB_WORKSPACE/diag-fonts.txt" 2>&1
           true
       - name: 取证
         if: always()

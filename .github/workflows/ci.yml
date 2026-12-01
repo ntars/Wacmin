@@ -224,6 +224,45 @@ jobs:
             python3 -m wepack layers build base --timeout 600
           fi
 
+      - name: 缓存 dotnet 层
+        # 单独一条 cache：layers 目录整体的 key 是 wexe-base-*，一旦命中就
+        # 原样恢复，同 key 下新增的 dotnet 层永远存不进去，会每次重建。
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/layers/dotnet
+          key: wexe-dotnet-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: 构建 dotnet 层
+        working-directory: exeonmac
+        # 缺这层时 test_dotnet_import_selects_dotnet_layer_and_drops_mscorlib
+        # 会跳过，而它守的正是「mscorlib 被误报 unsolved」那个真缺陷。
+        # 建层是把 wine-mono 的 MSI 装进干净 prefix，不需要外网。
+        run: |
+          fw="$HOME/Library/Application Support/wexe/layers/dotnet/drive_c/windows/Microsoft.NET/Framework"
+          if ls "$fw"/*/mscorlib.dll >/dev/null 2>&1; then
+            echo "dotnet 层已在缓存中"
+          else
+            python3 -m wepack layers build dotnet --timeout 600
+          fi
+
+      - name: 建 DirectWrite 探针
+        working-directory: exeonmac
+        # TestDirectWriteRuntime 的 5 项断言要真跑 DirectWrite；探针没编译时
+        # 整类 setUpClass 跳过，报告带着 skipped 变绿，这 5 项在 CI 上从没跑过。
+        # build.sh 只要求 clang-cl / lld-link 两个可执行文件，这里直接从
+        # Xcode 与 rustup 链过去，不必装 cargo-xwin。
+        run: |
+          cache="$HOME/Library/Caches/cargo-xwin"
+          mkdir -p "$cache"
+          ln -sf "$(xcrun -f clang)" "$cache/clang-cl"
+          lld=$(find "$HOME/.rustup" -name rust-lld -type f | head -1)
+          if [ -z "$lld" ]; then
+            echo "找不到 rust-lld：runner 上的 Rust 工具链不在预期位置"
+            exit 1
+          fi
+          ln -sf "$lld" "$cache/lld-link"
+          sh tools/dwrite-probe/build.sh
+
       - name: 确认依赖齐全
         working-directory: exeonmac
         # 缺任何一个就在这里红，而不是等测试跑完由 check_no_skips 兜。

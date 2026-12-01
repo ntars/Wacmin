@@ -105,17 +105,28 @@ jobs:
       - name: 取证
         if: always()
         shell: bash
+        working-directory: exeonmac
         run: |
           set +e
-          log="$GITHUB_WORKSPACE/diag-log.txt"
-          (cd exeonmac && python3 -m unittest discover -s tests -v) > "$log" 2>&1
+          W="$GITHUB_WORKSPACE"
+          log="$W/diag-log.txt"
+          python3 -m unittest discover -s tests -v > "$log" 2>&1
           echo "RC=$?" >> "$log"
+          # 每模块计数：CI 上少的那几项落在哪个模块，一眼可见。
+          grep -oE '\(test_[a-zA-Z0-9_]+\.' "$log" | sort | uniq -c > "$W/diag-mods.txt"
+          grep -n 'skipped' "$log" | head -20 > "$W/diag-skip.txt"
+          # 跟 ci.yml 完全同一条门禁命令，把判定与理由抄下来。
+          MIN=$(node ../contracts/doc-counts.mjs --min exeonmac --actual "$log" 2>&1)
+          echo "doc-counts --min => $MIN"
+          python3 tests/check_no_skips.py "$log" --min "$MIN" > "$W/diag-gate.txt" 2>&1
+          echo "GATE_RC=$?" >> "$W/diag-gate.txt"
           {
-            echo '=== FAIL/ERROR ==='
-            grep -n -B2 -A18 'FAIL:\|ERROR:' "$log" | head -300
-            echo '=== tail ==='
-            tail -15 "$log"
-          } > "$GITHUB_WORKSPACE/diag-tail.txt"
+            echo '=== 每模块计数 ==='; cat "$W/diag-mods.txt"
+            echo '=== skipped 行 ==='; cat "$W/diag-skip.txt"
+            echo "=== min => $MIN ==="
+            echo '=== gate ==='; cat "$W/diag-gate.txt"
+            echo '=== tail ==='; tail -8 "$log"
+          } > "$W/diag-tail.txt"
           true
       - name: comment
         if: always()

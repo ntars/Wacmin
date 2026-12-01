@@ -2,7 +2,7 @@
 
 ## 状态
 - phase: M6
-- completed: [T-FIX-01, T-FIX-02, T-FIX-03, T-FIX-04, T-FIX-05, T-M4-01, T-M6-01, T-M6-02, T-0A-06, T-0.2-01]
+- completed: [T-FIX-01, T-FIX-02, T-FIX-03, T-FIX-04, T-FIX-05, T-M4-01, T-M6-01, T-M6-02, T-M6-03, T-0A-06, T-0.2-01]
 - open_blockers: [M5 需干净环境整链（含 Windows 侧），本机 macOS 无法完成 → 人工（见 TODO.md）]
 - current_card: T-0.2-01
 - evidence: [doc-counts 1506 四项绿, acceptance --honesty 28/28, artefacts 6 tgz + SHA256SUMS OK + MANIFEST complete=true, 退码表 9 行含处置列, issue 模板 required:true ×7, ACCEPTANCE.sha256 封存 21 个判据文件且 --verify 退 0, exit-matrix 9 码 7 live + 2 contract 全对, 判据 6 版本单改实测 133+287 全绿]
@@ -18,6 +18,7 @@
 
 ## 证据
 - `node contracts/doc-counts.mjs --check` → 退出 0，关键行：`✓ 12.1 计数一致：7 个模块合计 1506 项，两版逐项相同`
+- CI 八 job 全绿（2026-12-01）：`exeonmac（macOS arm64）` 跑满 **554 项**、0 skipped，探针在 runner 上通过偏好名单（PingFang SC → Songti SC → Heiti SC → Hiragino Sans GB → Arial Unicode MS → Noto Sans CJK SC）命中 Songti SC / Heiti SC；`check_no_skips.py` 通过，RC=0
 - `node contracts/acceptance.mjs --honesty` → 退出 0，关键行：`28/28 passed`；4 项 honesty 全 `PASS`，rc 均与手动一致（`PASS fail:mac2win-invalid-target (rc=2, 105ms)`）
 - `ls artefacts/*.tgz | wc -l` → 退出 0，输出 `6`
 - `shasum -a 256 -c artefacts/SHA256SUMS` → 退出 0，六行全 `OK`
@@ -301,6 +302,7 @@
 | C6.3 | 四方向测试套件完整（mac2win 191, win2mac, apponwin, console, ai） | `*/test/*.mjs` | acceptance.mjs 24/24 pass | C6.2 ✅ |
 | C6.4 | 基线文档（BASELINE.md）记录各方向测试数与状态 | `artefacts/BASELINE.md` | 存在且更新 | C6.3 ✅ |
 | C6.5 | 开发手册（Wacmin-开发手册.md）5519 行，含执行计划 | `README.md` | 5519 行 | C6.4 ✅ |
+| T-M6-03 | exeonmac CI 跑满 554 项、0 skipped（探针偏好名单 + dotnet 层 + 探针编译） | `exeonmac/tools/dwrite-probe/{probe.c,run.py}`, `.github/workflows/ci.yml` | CI 八 job 全绿，`check_no_skips.py` 通过 | M6 ✅（依赖 dotnet 层与探针编译）
 
 ### M6 出口证据
 
@@ -320,6 +322,7 @@
 - ✅ C6.3: 四方向测试套件完整（mac2win 191, win2mac, apponwin, console, ai）— acceptance.mjs 24/24 pass
 - ✅ C6.4: BASELINE.md 记录各方向测试数与状态
 - ✅ C6.5: 开发手册（README.md）5519 行，含执行计划
+- ✅ T-M6-03: exeonmac CI 跑满 554 项、0 skipped（探针偏好名单命中 Songti SC / Heiti SC，dotnet 层 + 探针编译）
 
 **M6 完成。** 项目 M0→M6 全部通过。
 

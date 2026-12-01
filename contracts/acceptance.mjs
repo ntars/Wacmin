@@ -17,7 +17,8 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, mkdtempSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -57,9 +58,44 @@ function run(name, cmd, args, { cwd = opts.root, expect, timeoutMs = 900000, fai
   const out = ((r.stdout || '') + (r.stderr || '')).trim()
   const ok = (fail ? r.status !== 0 : r.status === 0) && (!expect || expect(out))
   results.push({ name, ok, status: r.status, durationMs: Date.now() - started, tail: out.split('\n').slice(-5).join('\n') })
-  process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name} (rc=${r.status}, ${Date.now() - started}ms)\n`)
+  /*
+   * T-FIX-05：`rc=` 必须与手动跑出来的退出码同源。spawnSync 在子进程被信号
+   * 杀掉或启动失败时把 status 记成 null —— 打印成 `rc=null` 看不出是哪种，
+   * 所以把 signal 与 error 一并带出，宁可长一行。
+   */
+  const rcText = r.status === null
+    ? `null(signal=${r.signal ?? 'none'}, error=${r.error?.code ?? 'none'})`
+    : String(r.status)
+  process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name} (rc=${rcText}, ${Date.now() - started}ms)\n`)
   if (!ok) process.stdout.write(out.slice(-4000) + '\n')
   return ok
+}
+
+/**
+ * 裸跑一条命令，不记结果。诚实性组要先拿到输出再决定怎么断言，
+ * 而 `run()` 是「跑 + 立即判定」的一体式，两者职责不同。
+ *
+ * @returns {{status: number|null, out: string, stdout: string}}
+ */
+function spawnRaw(cmd, args, { cwd = opts.root, env = {}, timeoutMs = 900000 } = {}) {
+  const r = spawnSync(cmd, args, {
+    cwd, encoding: 'utf8', timeout: timeoutMs, env: { ...process.env, ...env },
+  })
+  return {
+    status: r.status,
+    out: ((r.stdout || '') + (r.stderr || '')).trim(),
+    stdout: r.stdout || '',
+  }
+}
+
+/** 把一次已经跑完的命令记成一条结果（判定由调用方给出）。 */
+function record(name, ok, detail, durationMs = 0) {
+  results.push({
+    name, ok, status: detail.status ?? null, durationMs,
+    tail: (detail.out || '').slice(-800),
+  })
+  process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name} (rc=${String(detail.status)})\n`)
+  if (!ok) process.stdout.write(`${(detail.out || '').slice(-2000)}\n`)
 }
 
 const NODE_TESTS = {
@@ -148,31 +184,115 @@ run('fail:console-unknown-direction', 'node', ['console/bin/wacmin-console.mjs',
   expect: out => /用法/u.test(out), fail: true,
 })
 
-// C3.1 诚实性硬化：四方向共享断言。
-// 核心规则：report.ok（有没有查出问题）与 report.complete（是不是全验了）
-// 是两个独立维度。ok=true && complete=false 必须伴随非空 degraded / unverified。
+/*
+ * C3.1 诚实性硬化：四方向的「缺工具」路径必须真的被测到。
+ *
+ * ## 这一组此前是假的
+ *
+ * 三条断言原本都是 `verify --help` / `--help` 配 `fail: true` —— 它们
+ * 期待 `--help` 退出非 0，而三个 CLI 的 `--help` 一律退 0。也就是说这
+ * 三条一直在 FAIL，而「FAIL」被当成了「守住了」。`--help` 也不会碰
+ * 7-Zip、plutil、WSL2 中的任何一个：它测的是参数解析，不是缺工具。
+ *
+ * 现在的做法是**真的把工具拿掉**：
+ *
+ *   - mac2win：`MAC2WIN_NO_7ZIP=1` 让七元探测直接返回未找到（这是产品
+ *     自己提供的开关，不是测试专用后门），再拿真实产物去 verify。
+ *   - win2mac：把 PATH 清空，`execFile('plutil')` 真的 ENOENT。
+ *   - apponwin：宿主非 Windows，WSL2 与 Darling 真的探测不到。
+ *
+ * 三条都必须退 5（缺外部依赖），而不是 0 或 7 —— 5 与 7 的区别就是
+ * 「没验」与「验了不通过」的区别，把两者混成一个码，报告就失去意义。
+ */
 if (opts.honesty) {
-  // mac2win: 缺 7-Zip 时退出码是 5（不是 0），报告列出未验证项。
-  run('honesty:mac2win-missing-tool', 'node', ['mac2win/bin/mac2win.mjs', 'verify', '--help'], {
-    expect: out => /7-Zip|sevenzip/u.test(out), fail: true,
-  })
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'wacmin-honesty-'))
 
-  // win2mac: 缺依赖时退出码是 5，消息含「缺什么 + 怎么装」。
-  run('honesty:win2mac-missing-tool', 'node', ['win2mac/bin/win2mac.mjs', 'verify', '--help'], {
-    expect: out => /7-Zip|sevenzip/u.test(out), fail: true,
-  })
+  // ---- mac2win：缺 7-Zip ----
+  const candidateExe = [
+    process.env.WACMIN_HONESTY_EXE,
+    join(evidenceDir, 'e2e-1.0.0-x86-setup.exe'),
+    '/tmp/e2e/out/e2e-1.0.0-x86-setup.exe',
+  ].filter((p) => typeof p === 'string' && existsSync(p))
+  let exe = candidateExe[0] ?? null
+  if (exe === null) {
+    /*
+     * 没有现成产物就现场造一个。诚实性组是可选组（`--honesty`），
+     * 造一次产物的成本可以接受；而用假 PE 代替真产物会让这条断言
+     * 退化成「校验器能读 PE 头」，测不到 7-Zip 缺失时的降级。
+     */
+    const proj = join(tmpRoot, 'proj')
+    mkdirSync(join(proj, 'dist'), { recursive: true })
+    writeFileSync(join(proj, 'package.json'), '{"name":"honesty","version":"1.0.0"}')
+    writeFileSync(join(proj, 'dist', 'index.html'), '<h1>honesty</h1>')
+    const built = spawnRaw('node', ['mac2win/bin/mac2win.mjs', 'build', proj,
+      '--out', join(tmpRoot, 'out')])
+    const outDir = join(tmpRoot, 'out')
+    if (existsSync(outDir)) {
+      const found = readdirSync(outDir).filter((n) => n.endsWith('.exe'))
+      if (found.length > 0) exe = join(outDir, found[0])
+    }
+    if (exe === null) {
+      record('honesty:mac2win-missing-7zip', false, built)
+      exe = null
+    }
+  }
 
-  // apponwin: 缺依赖时退出码是 5，消息含「缺什么 + 怎么装」。
-  run('honesty:apponwin-missing-tool', 'node', ['apponwin/bin/apponwin.mjs', '--help'], {
-    expect: out => /app/u.test(out), fail: true,
-  })
+  if (exe !== null) {
+    const v = spawnRaw('node', ['mac2win/bin/mac2win.mjs', 'verify', exe, '--report'],
+      { env: { MAC2WIN_NO_7ZIP: '1' } })
+    let parsed = null
+    try { parsed = JSON.parse(v.stdout) } catch { parsed = null }
+    /*
+     * 除了退出码与文案，还要报告本身自洽：ok=false、exitCode=5、
+     * 错误码 M2W_2001。缺工具时报告若写 ok=true / exitCode=0，
+     * 脚本按报告读就会当成「验过了」—— 这正是 C3.1 要防的那种谎。
+     */
+    const reportOk = parsed !== null
+      && parsed.ok === false
+      && parsed.exitCode === 5
+      && parsed.error !== null && parsed.error.code === 'M2W_2001'
+    const ok = v.status === 5
+      && /7-Zip|sevenzip/u.test(v.out)
+      && /(没有验证|未验证)/u.test(v.out)
+      && reportOk
+    record('honesty:mac2win-missing-7zip', ok, v)
+  }
 
-  // exeonmac: 缺依赖时退出码是 5，消息含「缺什么 + 怎么装」。
-  run('honesty:exeonmac-missing-tool', 'python3', ['-c',
-    `import sys; sys.path.insert(0, 'exeonmac'); from wepack import layers; print('ok')`,
-  ], { cwd: opts.root, expect: out => /ok/u.test(out) })
+  // ---- win2mac：缺 plutil ----
+  {
+    const payload = join(tmpRoot, 'w2m-payload')
+    mkdirSync(payload, { recursive: true })
+    copyFileSync(process.execPath, join(payload, 'Demo'))
+    const built = spawnRaw('node', ['win2mac/bin/win2mac.mjs', 'build', payload,
+      '--executable', join(payload, 'Demo'),
+      '--out', join(tmpRoot, 'w2m'), '--name', 'HonestyDemo', '--version', '1.0.0'])
+    const zip = join(tmpRoot, 'w2m', 'HonestyDemo (Mac).zip')
+    const unzipped = spawnRaw('unzip', ['-q', zip, '-d', join(tmpRoot, 'w2m-x')])
+    const appDir = join(tmpRoot, 'w2m-x', 'HonestyDemo (Mac).app')
+    if (built.status === 0 && unzipped.status === 0 && existsSync(appDir)) {
+      const v = spawnRaw(process.execPath, ['win2mac/bin/win2mac.mjs', 'verify', appDir],
+        { env: { PATH: '' } })
+      const ok = v.status === 5 && /未验证/u.test(v.out) && /plutil/u.test(v.out)
+      record('honesty:win2mac-missing-plutil', ok, v)
+    } else {
+      record('honesty:win2mac-missing-plutil', false, built.status === 0 ? unzipped : built)
+    }
+  }
 
-  // console: doctor 四方向并行，聚合一份报告。
+  // ---- apponwin：缺 WSL2 / Darling ----
+  {
+    const v = spawnRaw('node', ['apponwin/bin/apponwin.mjs', 'spike'])
+    /*
+     * 宿主本就是 macOS，spike 的三条门槛必然 blocked。这里要的是
+     * 「未验证」被如实说出来并退 5：把 blocked 当 pass、或退出码 0，
+     * 都会让 CI 在没验证的情况下继续推进。
+     */
+    const ok = v.status === 5 && /未验证/u.test(v.out)
+      && !/三条门槛全部实际执行并通过/u.test(v.out)
+    record('honesty:apponwin-missing-wsl2', ok, v)
+  }
+
+  // ---- console：四方向 doctor 聚合 ----
   run('honesty:console-doctor', 'node', ['console/bin/wacmin-console.mjs', 'doctor'])
 }
 

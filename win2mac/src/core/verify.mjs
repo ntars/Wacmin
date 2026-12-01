@@ -157,12 +157,26 @@ export async function plutilLint(plistPath, options = {}) {
  *
  * @param {string} appDir
  * @param {{platform?: string}} [options] 仅供测试注入。
- * @returns {Promise<{ok: boolean, checks: Array<object>, warnings: string[]}>}
+ * @returns {Promise<{ok: boolean, checks: Array<object>, warnings: string[],
+ *   unverified: string[]}>}
  */
 export async function verifyBundle(appDir, options = {}) {
   const hostPlatform = options.platform ?? process.platform
   const checks = []
   const warnings = []
+  /*
+   * 「这次到底验了什么」与「验的东西里有没有问题」是两个维度。
+   *
+   * 2026-12-01 之前这里只有 warnings：`plutil / codesign / 双击均未
+   * 验证` 只是一句给人看的免责声明，报告里的 `complete` 恒为 true。
+   * 于是「在 Windows 上只做了文本级检查」与「在 macOS 上全验过」在
+   * 报告里长得一模一样 —— 脚本无法据报告分流，只能读中文。
+   *
+   * `unverified` 就是这条信息的结构化形式：非空 → complete 为 false
+   * 且退出码 5（缺外部依赖），不是 0。
+   */
+  const unverified = []
+  let plutilRan = false
 
   const add = (name, ok, detail = '') => {
     checks.push({ name, ok, detail })
@@ -198,6 +212,7 @@ export async function verifyBundle(appDir, options = {}) {
        */
       const lint = await plutilLint(plistPath, { platform: hostPlatform })
       if (lint.available) {
+        plutilRan = true
         add('plist.plutil', lint.ok, lint.detail)
       } else {
         warnings.push('未做 plutil 权威校验（' + lint.detail + '），仅文本级检查')
@@ -254,9 +269,17 @@ export async function verifyBundle(appDir, options = {}) {
   }
   add('bundle.icon', true, (await isFile(iconPath)) ? '' : '使用系统默认图标')
 
-  // ⑦ PkgInfo
-  add('bundle.pkginfo', await isFile(join(appDir, LAYOUT.pkgInfo)),
-    (await isFile(join(appDir, LAYOUT.pkgInfo))) ? '' : '缺少 PkgInfo（不影响运行）')
+  /*
+   * ⑦ PkgInfo
+   *
+   * 这一项此前是「缺了就判 FAIL，而 detail 写着不影响运行」—— 判定与
+   * 说明互相矛盾，且它会让一个只缺 PkgInfo 的包整体判不过（退出码 7），
+   * 连累「缺 plutil 该退 5」这类语义。PkgInfo 在现代 macOS 上确实不必需
+   * （系统按 Info.plist 识别），所以按 detail 的原意改成「只提示不失败」，
+   * 与 bundle.icon 同一处理。
+   */
+  const hasPkgInfo = await isFile(join(appDir, LAYOUT.pkgInfo))
+  add('bundle.pkginfo', true, hasPkgInfo ? '' : '缺少 PkgInfo（不影响运行）')
 
   /*
    * ⑦b zip 内条目名的长度。
@@ -339,12 +362,19 @@ export async function verifyBundle(appDir, options = {}) {
       : `${String(escapes.length)} 个软链指向 bundle 之外，换机器会断链。` +
         `例：${escapes.slice(0, 2).join('；')}`)
 
-  // ⑧ 平台边界说明：在 Windows 上验不了的东西必须写出来
-  if (hostPlatform === 'darwin') {
+  // ⑧ 平台边界说明：在 Windows 上验不了的东西必须写出来 —— 两处都写。
+  if (hostPlatform === 'darwin' && plutilRan) {
     warnings.push(
       'plutil 校验已执行；codesign 与实际双击仍未验证。' +
       '最终以 Finder 里打开一次为准。')
+  } else if (hostPlatform === 'darwin') {
+    unverified.push('Info.plist 权威校验（plutil 不可用，只做了文本级检查）')
+    warnings.push(
+      'plutil 不可用，未做权威校验；codesign 与实际双击同样未验证。' +
+      '最终以 macOS 上打开一次为准。')
   } else {
+    unverified.push('plutil 权威校验（需要 macOS）')
+    unverified.push('codesign 与实际双击（需要 macOS）')
     warnings.push(
       '本次校验在 ' + hostPlatform + ' 上完成，' +
       'plutil / codesign / 实际双击均未验证。' +
@@ -352,7 +382,7 @@ export async function verifyBundle(appDir, options = {}) {
   }
 
   const ok = checks.every((check) => check.ok)
-  return { ok, checks, warnings }
+  return { ok, checks, warnings, unverified }
 }
 
 /**
@@ -553,8 +583,16 @@ export async function verifyZip(zipPath, appDirName) {
     'zip 权限位校验只保证「解压后 mode 正确」，' +
     '不代表 macOS 上一定能打开（还需 Gatekeeper 放行未签名应用）。')
 
+  /*
+   * zip 路径只读中央目录，检查集合就是「zip 结构 + 权限位」，这一层
+   * 它是做全了的 —— 所以 `unverified` 留空，`complete` 仍为 true。
+   * 「zip 里那个 .app 的 plist 没验」写在 warnings 里，不混进本命令的
+   * 完整性判定：那属于解开后对 .app 再跑一次 verifyBundle 的事。
+   */
+  const unverified = []
+
   const ok = checks.every((check) => check.ok)
-  return { ok, checks, warnings }
+  return { ok, checks, warnings, unverified }
 }
 
 /**

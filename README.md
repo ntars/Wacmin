@@ -767,17 +767,17 @@ Mac2Win  →  ExeOnMac  →  Win2Mac  →  AppOnWin
 
 #### 5.2.1 退出码的九种语义
 
-| 码 | 含义 | 何时使用 |
-|---|---|---|
-| 0 | 成功 | 流程跑完且产物校验通过 |
-| 1 | 未归类失败 | 内部错误，或不属于其他码的失败（`9999`） |
-| 2 | 参数错误 | 命令行参数缺失、拼写错误、互斥冲突（`1002` / `1003` / `1004`） |
-| 3 | 能力未实现 | 该功能属于后续阶段，当前阶段明确不做（`7001`） |
-| 4 | 明确不支持 | 输入物的类型或类别落在硬边界内，不尝试绕过（`1005`） |
-| 5 | 缺少外部依赖 | 缺 makensis / wine / 7z / innoextract 等工具（`2001` / `2002`） |
-| 6 | 构建或安装失败 | 项目构建、依赖收集、暂存、编译环节出错（`4001`–`5002`） |
-| 7 | 产物校验失败 | 产物存在但不符合规范：架构错、文件缺、哈希不匹配（`6001`–`6003`） |
-| 130 | 用户中断 | 收到 SIGINT / SIGTERM（`9001`） |
+| 码 | 含义 | 何时使用 | 遇到怎么办 |
+|---|---|---|---|
+| 0 | 成功 | 流程跑完且产物校验通过 | 无需处理；产物在 `--out` 指定目录 |
+| 1 | 未归类失败 | 内部错误，或不属于其他码的失败（`9999`） | 附命令原文、退出码、日志提 issue（模板见 `CONTRIBUTING`） |
+| 2 | 参数错误 | 命令行参数缺失、拼写错误、互斥冲突（`1002` / `1003` / `1004`） | 看错误信息里点名的参数，对照 `--help` 改正后重跑；不要靠猜补参数 |
+| 3 | 能力未实现 | 该功能属于后续阶段，当前阶段明确不做（`7001`） | 该能力本期不做，见第 14 章的边界；不要用其他方向的命令替代 |
+| 4 | 明确不支持 | 输入物的类型或类别落在硬边界内，不尝试绕过（`1005`） | 换输入物；硬边界不会因参数调整而放宽 |
+| 5 | 缺少外部依赖 | 缺 makensis / wine / 7z / innoextract 等工具（`2001` / `2002`） | 按 `wacmin-console doctor` 给出的安装命令装缺的那一个，重跑；报告里「未验证」的项要等工具齐了才可能变绿 |
+| 6 | 构建或安装失败 | 项目构建、依赖收集、暂存、编译环节出错（`4001`–`5002`） | 先在终端手动跑项目自己的构建命令复现；打包器的问题用 `--keep-staging` 保留现场再查 |
+| 7 | 产物校验失败 | 产物存在但不符合规范：架构错、文件缺、哈希不匹配（`6001`–`6003`） | **不要分发**。看报告里逐项结果；先确认不是「缺工具导致没验成」（那种是 5） |
+| 130 | 用户中断 | 收到 SIGINT / SIGTERM（`9001`） | 重跑即可；中断时未完成的产物按 7 处理，不要拿去分发 |
 
 **3 与 4 的区别是刻意的**：3 是「现在没做，以后会做」，4 是「永远不会做」。调用方据此决定是重试还是放弃。
 
@@ -2422,14 +2422,14 @@ $INSTDIR/
 
 | 子项目 | 测试数 | 耗时 | 备注 |
 |---|---|---|---|
-| mac2win | 185 项 | 约 23 秒 | 含 12 项 PE 截断判据守卫（节区表声明长度 / 可选头字段跨度 / 节区表越界 / 仅差 1 字节边界 / `gui:false` 路径 / 4 KiB 窗口扩读 / e_lfanew 真非法与真截断分开，见 15.32）、框架默认构建命令覆盖守卫与 Flutter 产物端到端闭环 |
+| mac2win | 191 项 | 约 23 秒 | 含 12 项 PE 截断判据守卫（节区表声明长度 / 可选头字段跨度 / 节区表越界 / 仅差 1 字节边界 / `gui:false` 路径 / 4 KiB 窗口扩读 / e_lfanew 真非法与真截断分开，见 15.32）、框架默认构建命令覆盖守卫与 Flutter 产物端到端闭环 |
 | exeonmac | 552 项 | 约 5 分 2 秒 | 含现场编译 NSIS / Inno 样本、3 项真实 wine 安装、2 项真实层构建与 2 项对真实层跑匹配、3 项导入期副作用守卫（静态全仓 + 动态哨兵 + 扫描范围）、2 项启动窗口内信号（SIGTERM / SIGINT，假 wine 撑开窗口）、10 项字体替换格式/根键/判据守卫（含 2 项扫真实二进制的两条字体路径）、6 项重启拦截一次性戳守卫 + 1 项真实 wine 落盘验证、7 项注册表写入点清单独守（清单=实际 / 幽灵条目 / 戳机制在场 / 禁 reg add / 扫描器有判别力 / 注释不算命中 / 占位表不导入）、21 项 DirectWrite 探针守卫（槽位自检 / 宏化 / 字形覆盖 / 像素栅格化 / 三档渲染模式 / 落盘判据纯函数 / 四组真实 wine 对照，含 1 组拉丁别名负向对照）、9 项「截断 ≠ 格式不对」文案守卫（PE 短于 DOS 头 / PE 裁在 COFF 头前 / e_lfanew 真非法 / CFB 短于 512 / CFB magic 真错 / detect 证据链不自相矛盾 / 真非 PE 仍报非 PE，见 15.30）、18 项「文件不全 ≠ 没有这个资源」守卫（`pe.truncated()` 判据 5 项 / `resources()` 空表三分类 5 项 / 图标层 ICO 目录与 payload 截断 8 项，见 15.31） |
-| win2mac | 130 项 | 约 2 秒 | |
+| win2mac | 133 项 | 约 2 秒 | |
 | apponwin | 96 项 | 约 0.5 秒 | |
 | console | 254 项 | 约 23 秒 | 含 8 项断行质量守卫 + 11 项键盘焦点守卫 |
 | ai | 132 项 | 约 9 秒 | |
-| contracts | 141 项 | 约 4 秒 | 含 15 项文档计数自检 + 32 项附录 C 守卫 + 2 项表作用域守卫 + 8 项表格结构守卫（逐块与表头比列数，见 15.29⑦）+ 20 项两版小节编号对称守卫（含中文数字顶章转换，见 15.32⑧） |
-| **合计** | **1490 项** | — | 见下文「全仓 0 跳过」|
+| contracts | 148 项 | 约 4 秒 | 含 15 项文档计数自检 + 32 项附录 C 守卫 + 2 项表作用域守卫 + 8 项表格结构守卫（逐块与表头比列数，见 15.29⑦）+ 20 项两版小节编号对称守卫（含中文数字顶章转换，见 15.32⑧）+ 7 项 `--actual` 实跑交叉核对（见 15.33） |
+| **合计** | **1506 项** | — | 见下文「全仓 0 跳过」|
 
 **全仓 0 跳过。** 这不是一个漂亮的数字，是一条硬约束：`OK (skipped=N)` 与
 `# skipped N` 的退出码都是 0，跳过在报告里跟通过长得一样。实测过两次
@@ -5046,6 +5046,55 @@ else:
 
 ---
 
+### 15.33 12.1 的计数守卫守的是「自洽」而不是「正确」：185 与 191 差在哪（2026-12-01 实测）
+
+12.1 声称自己是「测试计数的唯一来源」，`--check` 也一直在跑。但它守的两条判据是「合计 = 各分项之和」与「两版逐项相同」——两条都只问**表格自己跟自己对不对**，从不问这个数字是否等于测试真的跑了多少。
+
+实测：`cd mac2win && npm test` 输出 `# tests 191`，表格与两版英文版一致写 **185**，差 6；合计写 1490，实际 1496。而 `node contracts/doc-counts.mjs --check` 此时输出「✓ 12.1 计数一致：7 个模块合计 1490 项，两版逐项相同」并退 0。**「两处一起错」是自洽性检查的结构性盲区**：中英两版同源，同错时逐项对比必然全等；合计由分项加总，同错时也必然自洽。
+
+修法不是「以后记得数」，而是把数字接到真实输出上：
+
+```bash
+cd mac2win && npm test 2>&1 | tee /tmp/m2w-tests.log
+node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
+```
+
+`--actual` 从日志里读汇总行（Node 的 `# tests N` 与 `ℹ tests N`、Python 的 `Ran N tests in`），与表格比：相符就把数字打到 stdout 供 `check-no-skips` 当基线，不符退 1 并把两个数字与差值写到 stderr，读不出汇总行同样退 1 而不是退回 0 —— 0 会让「日志被截断」与「一项都没跑」长得一样。CI 的 mac2win 与 exeonmac 两个 job 已各加一步跑它，与本地是同一条命令。
+
+数字修正：mac2win 185 → **191**、合计 1490 → **1496**；本轮新增 7 项 `--actual` 守卫后 contracts 141 → **148**；win2mac 因诚实性改动新增 3 项（130 → **133**），合计 → **1506**。
+
+### 15.34 变更评审（CR 2026-12-01）：五张补做卡与它们的实测数
+
+本轮不是新增功能，而是把三处「报告说验过了、其实没验」的路径补成真的。评审记录如下，数字全部来自当场命令输出，不来自记忆。
+
+| 量 | 实测值 | 出处 |
+|---|---|---|
+| 退出码 | **9** 个（`0/1/2/3/4/5/6/7/130`） | `contracts/exit-codes.json` 的 `codes` 键数，`validate.mjs` 输出「退出码 ↔ 错误码声明 13 条」 |
+| 错误码声明 | **13** 条（`1002/1003/1004/1005/2001/2002/4001/5002/6001/6003/7001/9001/9999`） | 同上，把每条 `errorSegment` 展开去重 |
+| 段位 | **9** 个（1000/2000/3000/4000/5000/6000/7000/9000/9999） | `contracts/error-prefixes.json` 的 `segments` |
+| 前缀 | **4** 个（`M2W`/`EOM`/`AOW`/`W2M`）+ 2 个保留（`WAC`/`CNT`） | 同上 |
+| 报告方向实例 | **4** 个（schema `direction` 枚举）；本轮实际拿到 `--json` 报告的是 3 个（mac2win verify / win2mac verify / apponwin assess） | `contracts/run-report.schema.json` 与三次 `--json` 实跑 |
+| 测试总数 | **1506**（mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 148） | `node contracts/doc-counts.mjs --check` |
+| 验收项 | **28/28**（默认无产物 24 项 + 诚实性 4 项；`--skip-exeonmac-tests` 时 27/27） | `node contracts/acceptance.mjs --honesty` 末行 |
+
+五张卡的落点是同一件事：**`ok`（有没有查出问题）与 `complete`（是不是每一项都验过了）不是同一个维度**。mac2win 缺 7-Zip 时退 5 并写「5 项没有验证」，win2mac 在非 macOS 上装配 `.app` 时退 5 并写「1 项没有验证」，apponwin 在非 Windows 宿主的 `spike` 退 5 并写「未验证」—— 这三个 5 与「验了不通过」的 7 分开，报告里 `complete` 与 `unverified` 也分开。此前 `successReport` 恒返回 `complete: true, unverified: []`，等于替被测物宣布「全验过了」。
+
+诚实性组此前是三条 `--help` 断言配 `fail: true`：三个 CLI 的 `--help` 一律退 0，所以这三条一直在 FAIL，而 FAIL 被读成「守住了」。`--help` 也碰不到 7-Zip、plutil、WSL2 中的任何一个。现在的三条分别是 `MAC2WIN_NO_7ZIP=1` + 真产物 verify、`PATH=''` 下 verify 真 `.app`、`apponwin spike`，都断言退出码恰为 **5**。
+
+### 15.35 验收命令台账（2026-12-01 落地）
+
+守卫脚本自己也会被改。为了让「测试红了就改断言」这件事留下痕迹，`contracts/` 下的判据文件与两侧 verify 测试的哈希封存进 [`ACCEPTANCE.sha256`](./ACCEPTANCE.sha256)，由 [`tools/acceptance-ledger.mjs`](./tools/acceptance-ledger.mjs) 校验：
+
+| 命令 | 行为 |
+|---|---|
+| `node tools/acceptance-ledger.mjs --list` | 列出会进台账的文件（19 个：`contracts/*.mjs`、`contracts/*.json`、`tools/check-no-skips.mjs`、`mac2win/test/verify-honesty.test.mjs`、`win2mac/test/verify.test.mjs`） |
+| `node tools/acceptance-ledger.mjs --verify` | 逐个比对；一致退 **0**，未登记的改动 / 删除（MISSING）/ 新增守卫（NEW）退 **1** 并点名 |
+| `node tools/acceptance-ledger.mjs --seal --confirm` | 重新封存；不带 `--confirm` 退 **2** |
+
+判定规则是「改可以，但要留理由」：被改的文件若在 [`ACCEPTANCE.log`](./ACCEPTANCE.log) 里有**封存之后**的日志行提到它，报 `MODIFIED (已登记)` 并退 0；没有任何日志行则报 `MODIFIED (未登记)` 并退 1。封存之前的日志行不算数——否则旧理由会变成永久白名单（这条有测试 `封存前的日志行不能当白名单`）。台账只覆盖判据，不覆盖产品代码；`--seal` 必须人工确认，因为误封等于把改坏的断言固化成基线。
+
+实测：19 个文件封存后 `--verify` 退 0（`19 个文件与台账一致`），工具自身 8 项测试全绿（`node --test tools/acceptance-ledger.test.mjs`）。
+
 ## 十六、更新日志
 
 更新日志统一写在 **GitHub 发行版**页面：<https://github.com/ntars/Wacmin/releases>
@@ -5493,6 +5542,8 @@ git push -u origin main
 | 9 | 是否提供与中文版同步的 `README_EN.md`，两版顶部语言切换链接 | 是。两版章节标题逐一对应，顶部互链 |
 | 10 | `NOTICE` 的法律文本是否保留英文原文，信息是否与 README 一致 | 是。MIT 免责声明逐字保留英文原文，依赖清单与第 6 章一致 |
 
+**2026-12-01 纠错记录**：12.1 曾把 mac2win 记成 185 项（`npm test` 实测 191 项）、合计记成 1490 项（实测 1496 项），而当时 `--check` 报「计数一致」并退 0 —— 它只校验表格自己跟自己是否对得上（合计 = 分项和、两版逐项相同），从不问实际跑了多少。中英两版同源，同错时逐项对比必然全等，这是自洽性检查的结构性盲区。现已由 `--actual` 与真实测试日志交叉核对（见 15.33），本条目第 6 项「测试规模（12.1）与实测输出一致」由此第一次真正被守住。
+
 ---
 
 ## 附录 D、发布验收清单
@@ -5504,7 +5555,7 @@ git push -u origin main
 | 1 | 契约与文档自洽 | `node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node console/bin/wacmin-console.mjs contract` | 三条命令退出码 0；12.1 计数与两版 README 一致 |
 | 2 | 四方向入口健康 | `node console/bin/wacmin-console.mjs doctor` | 四方向均 `ok: true` |
 | 3 | ExeOnMac 依赖齐全 | `cd exeonmac && python3 tests/check_deps.py` | 退出码 0，输出「依赖齐全」 |
-| 3b | 一键执行本章 | `node contracts/acceptance.mjs`；实测产物留在仓库根的 `.acceptance/` 时加 `--artifacts` | 所有项 `PASS`，末行 `16/16 passed`（无产物时相应项自动跳过） |
+| 3b | 一键执行本章 | `node contracts/acceptance.mjs`；实测产物留在仓库根的 `.acceptance/` 时加 `--artifacts`；`--honesty` 加跑四方向的缺工具路径 | 所有项 `PASS`，末行 `24/24 passed`（默认，无产物时相应项自动跳过）/ `27/27 passed`（有产物）/ `28/28 passed`（`--honesty` 全量；加 `--skip-exeonmac-tests` 时 27/27） |
 | 4 | 全量自动化测试 | 第 18.2 节的七条测试命令 | 全部退出码 0；`fail=0` 且 `skipped=0`；ExeOnMac 为 `Ran 552 tests / OK` |
 | 5 | Mac2Win 发布产物 | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | 产出 `e2e-1.0.0-x86-setup.exe`（约 20 MB），报告合规 |
 | 6 | Mac2Win 产物复核 | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | 校验通过（退出码 0）。构建内嵌校验报告 **11 项**全绿，含载荷哈希逐文件比对；独立 `verify` 无构建清单可比对哈希，实为 **10 项** —— 见 15.6 |
@@ -5517,12 +5568,13 @@ git push -u origin main
 
 ---
 
-**最后更新**：2026-11-30 · 发布验收清单由正文中间移为附录 D，20 章顺序恢复
+**最后更新**：2026-12-01 · 补做卡 CR 完成：12.1 计数接实跑（185 → 191）、缺工具路径真的退 5、验收命令台账落地（19 个判据文件封存）；新增 §15.33、§15.34 与 §15.35
 
 ---
 
 ## 相关文件
 
-- 进度：[`PROGRESS.md`](./PROGRESS.md)
+- 进度：[`PROGRESS.md`](./PROGRESS.md)（含「补做任务卡（CR 2026-12-01）」一节）
+- 计数守卫为何守的是自洽而非正确：[§15.33](#1533-121-的计数守卫守的是自洽而不是正确185-与-191-差在哪2026-12-01-实测) · 本轮 CR 实测数：[§15.34](#1534-变更评审cr-2026-12-01五张补做卡与它们的实测数) · 验收命令台账：[§15.35](#1535-验收命令台账2026-12-01-落地)
 - 许可分层路由：[`LICENSING.md`](./LICENSING.md) · 第三方组件与商标声明：[`NOTICE`](./NOTICE)
 - English version: [`README_EN.md`](./README_EN.md)

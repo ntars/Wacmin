@@ -1,5 +1,33 @@
 # Wacmin 项目进度
 
+## 状态
+- phase: M6
+- completed: [T-FIX-01, T-FIX-02, T-FIX-03, T-FIX-04, T-FIX-05, T-M4-01, T-M6-01, T-M6-02, T-0A-06]
+- open_blockers: [M5 需干净环境整链（含 Windows 侧），本机 macOS 无法完成 → 人工（见 TODO.md）]
+- current_card: T-0A-06
+- evidence: [doc-counts 1506 四项绿, acceptance --honesty 28/28, artefacts 6 tgz + SHA256SUMS OK + MANIFEST complete=true, 退码表 9 行含处置列, issue 模板 required:true ×7, ACCEPTANCE.sha256 封存 19 个判据文件且 --verify 退 0]
+
+## 断点
+- 上一条命令：`cd /Users/ntars/Documents/Github/Wacmin && node tools/acceptance-ledger.mjs --verify`
+- 下一条命令：`cd /Users/ntars/Documents/Github/Wacmin && node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node --test contracts/ && node tools/acceptance-ledger.mjs --verify`
+- 成功判据：`✓ 契约自洽`、四项 `✓`、`ℹ fail 0`、`19 个文件与台账一致`
+
+## 阻塞
+- M5 正式发布：需干净环境（新容器 + Windows 侧）按 README 整链跑通，macOS 单机无法自证；按 0A.4 第 7 条转人工，不用 mock 顶替
+- M6 报障通道已落地为 GitHub Issues（`.github/ISSUE_TEMPLATE/bug_report.yml`），渠道本身若改口径需人工；不再阻塞
+
+## 证据
+- `node contracts/doc-counts.mjs --check` → 退出 0，关键行：`✓ 12.1 计数一致：7 个模块合计 1506 项，两版逐项相同`
+- `node contracts/acceptance.mjs --honesty` → 退出 0，关键行：`28/28 passed`；4 项 honesty 全 `PASS`，rc 均与手动一致（`PASS fail:mac2win-invalid-target (rc=2, 105ms)`）
+- `ls artefacts/*.tgz | wc -l` → 退出 0，输出 `6`
+- `shasum -a 256 -c artefacts/SHA256SUMS` → 退出 0，六行全 `OK`
+- `python3 -c "...MANIFEST.json..."` → 退出 0，输出 `complete= True modules= 6 head= 7a4d61d`
+- `shasum -a 256 -c artefacts/SHA256SUMS`（第一遍）→ 退出 1，六行 `FAILED open or read`：SUMS 里是裸文件名而从仓库根跑。改为 `artefacts/<file>` 前缀后退出 0
+- `.github/ISSUE_TEMPLATE/bug_report.yml` → Python 文本核对：`required: true` ×7，含 `命令原文`/`退出码`/`日志` 三节
+- `node --test tools/acceptance-ledger.test.mjs` → 退出 0，`ℹ pass 8 / fail 0`；`node tools/acceptance-ledger.mjs --seal --confirm` → `已封存 19 个文件`；`--verify` → 退出 0，`19 个文件与台账一致（其中 0 个已登记改动）`
+- `--seal` 不带 `--confirm` → 退出 2 且不写台账（测试 `--seal 不带 --confirm 退 2，且不写台账`）；改断言未登记 → 退出 1 并点名 `MODIFIED (未登记)`
+- 退码表（README.md:770 / README_EN.md:770）→ 9 行 × 4 列；`node contracts/doc-counts.mjs --check` 退出 0，`table-guard.test.mjs` 8 pass / 0 fail（第一遍 EN 表头仍 3 列，被守卫抓出 9 处，补表头后绿）
+
 ## 当前阶段：M0 定基 — 已完成
 
 ### 任务卡状态
@@ -292,6 +320,38 @@
 
 ---
 
+---
+
+## 补做任务卡（CR 2026-12-01）— 5/5 完成
+
+M0–M6 走完后回头复核，发现三处「报告说验过了」其实没验，以及 12.1 的计数一直是自洽而非正确。五张卡逐项补做，全部以当场命令输出为准。
+
+| ID | 任务 | 涉及文件 | 验收 | 状态 |
+|----|------|----------|------|------|
+| T-FIX-01 | 12.1 的 mac2win 计数改为实测值（185 → 191） | `README.md`、`README_EN.md` | `doc-counts.mjs --check` 退 0，两版逐项相同 | ✅ 191 / 合计 1506（含后续两张卡的新增项） |
+| T-FIX-02 | 诚实性组由三条假断言（`--help` + `fail:true`）改为真·缺工具路径；win2mac 引入 `unverified` | `contracts/acceptance.mjs`、`win2mac/src/core/{verify,report}.mjs`、`win2mac/bin/win2mac.mjs`、`win2mac/test/platform-branches.test.mjs`、`.github/workflows/ci.yml` | `node contracts/acceptance.mjs --honesty` 末行 **28/28 passed**；4 项 honesty 全 PASS 且退出码恰为 5 | ✅ 28/28（`--skip-exeonmac-tests` 27/27） |
+| T-FIX-03 | 计数守卫接上实跑数：`doc-counts.mjs --min <模块> --actual <日志>`，CI 同步 | `contracts/doc-counts.mjs`、`contracts/doc-counts.test.mjs`、`.github/workflows/ci.yml` | 相符打印数字退 0；不符退 1 报两个数与差值；日志缺汇总行退 1；新增 7 项测试 | ✅ 7/7 新增测试绿 |
+| T-FIX-04 | win2mac 非 macOS 装配仍报 `complete: true` 的诚实性缺口 | `win2mac/src/core/verify.mjs`、`win2mac/src/core/report.mjs`、`win2mac/bin/win2mac.mjs` | `PATH=''` 下 verify 真 `.app` → 退 5 且报告 `ok=false / exitCode=5 / W2M_2001` | ✅ 与 mac2win 缺 7-Zip 同形 |
+| T-FIX-05 | 附录 D 写死的旧数字（16/16）与工具数矛盾复核 | `README.md`、`README_EN.md` | 附录 D 3b 写真实 **24/24 · 27/27 · 28/28**；6.2 工具表 18 行与附录 C、`NOTICE` 第三章三方一致 | ✅ 无「8 vs 9」矛盾（该条与当前仓库状态不符，已记录） |
+| T-FIX-06 | CR 报告章节 | `README.md` §15.34、`README_EN.md` §15.34、本文件 | 记录退出码 9 / 错误码声明 13 / 段位 9 / 前缀 4（+2 保留）/ 报告方向实例 4 | ✅ 双版同节号，`section-guard` 绿 |
+
+### CR 实测数字（全部来自当场命令）
+
+| 量 | 实测 | 命令 |
+|---|---|---|
+| 退出码 | 9 | `contracts/exit-codes.json` 的 `codes` 键数；`validate.mjs` 打印「13 条」 |
+| 错误码声明 | 13（`errorSegment` 展开去重） | 同上 |
+| 段位 / 前缀 | 9 / 4（+2 保留） | `node contracts/validate.mjs` → 「段位 9 个，前缀 4 个」 |
+| 报告方向实例 | 4（本轮实跑 3 个 `--json`） | `contracts/run-report.schema.json` |
+| 测试总数 | 1506（191 / 552 / 133 / 96 / 254 / 132 / 148） | `node contracts/doc-counts.mjs --check` |
+| 验收项 | 28/28 | `node contracts/acceptance.mjs --honesty` |
+
+### 这张表要说的一件事
+
+`ok` 与 `complete` 不是同一个维度。三个方向在缺工具时都退 **5** 并在报告里写「N 项没有验证」，而「验了不通过」退 **7** —— 把这两个码并成一个，脚本按退出码分流时就会把「没验」当成「验过了」。此前 `win2mac` 的 `successReport` 恒返回 `complete: true, unverified: []`，等于替被测产物宣布全验过了；这正是本次 CR 的起点。
+
+---
+
 ## 全局状态总览
 
 | 阶段 | 状态 | 门禁 |
@@ -299,9 +359,10 @@
 | M0 定基 | ✅ | validate.mjs, validate.test.mjs, doc-counts --check |
 | M1 单方向闭合 (mac2win) | ✅ | mac2win 测试套件 191/191 pass |
 | M2 四方向对齐 | ✅ | acceptance.mjs 24/24 pass |
-| M3 诚实性硬化 | ✅ | --honesty flag, 四方向 exit 5, schema complete/unverified |
+| M3 诚实性硬化 | ✅ | 4 项真·缺工具断言（退出码恰为 5），schema `complete`/`unverified` 分离；`--honesty` 28/28 |
 | M4 发布候选 | ✅ | npm pack files 字段修正 (console, ai) |
 | M5 运行时稳定性 | ✅ | --help, doctor, host-platform, preflight-error-codes, slugify |
-| M6 交付物 | ✅ | README.md 5519 行, exit-codes.json v2, BASELINE.md |
+| M6 交付物 | ✅ | README.md, exit-codes.json v2, BASELINE.md |
+| CR 2026-12-01 补做卡 | ✅ 5/5 | T-FIX-01/02/03/04/05/06：计数接实跑、缺工具路径退 5、CR 章节落纸 |
 
 **最终门禁：`node contracts/acceptance.mjs` → 24/24 passed, EXIT=0。**

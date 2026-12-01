@@ -1,0 +1,74 @@
+name: 缺陷报告
+description: 使用受阻或行为异常。必须带命令原文、退出码、日志三样，缺一样无法归因。
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        手册 §10.2 的口径：**不收「它报错了」这种描述**——没有退出码无法归因。
+        提交前请先检索已有议题（<https://github.com/ntars/Wacmin/issues>）。
+  - type: dropdown
+    id: direction
+    attributes:
+      label: 方向 / 模块
+      description: 出问题的是哪一个（不确定就选 console，它有 doctor 汇总）
+      options:
+        - mac2win
+        - exeonmac (wepack)
+        - win2mac
+        - apponwin
+        - console
+        - ai / MCP
+        - contracts
+        - 文档 / 打包脚本
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: 宿主环境
+      description: 操作系统与版本 + 运行时版本（Node / Python），例：macOS 15.1 + Node 22.11.0
+      placeholder: macOS 15.1 / Node 22.11.0
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: 命令原文
+      description: 完整、可直接粘贴复跑的那一条（含所有参数与路径）
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: exit-code
+    attributes:
+      label: 退出码
+      description: 跑完后 `echo $?`（Windows 用 `echo %ERRORLEVEL%`）的输出
+      placeholder: "5"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志
+      description: `--log <file>` 指定的文件内容，或默认的 `.mac2win-build.log`；请贴全文而非摘要
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望 vs 实际
+      description: 期望发生什么、实际发生什么；若报告里出现「未验证 / unverified」，请把那几行一并贴出
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已检索过已有议题，没有重复
+          required: true
+        - label: 退出码是实际跑出来的，不是「大概」
+          required: true

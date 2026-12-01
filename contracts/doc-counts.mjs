@@ -23,7 +23,10 @@
  *     从而删掉 ci.yml 里那三个硬编码数字
  *
  * 它**不**知道测试实际跑出来多少 —— 那需要先跑测试。实时比对由
- * `--actual` 完成：传入各模块的测试日志，脚本解析出真实数量再与表格比。
+ * `--actual` 完成：传入某模块的测试日志，脚本解析出真实数量再与表格比，
+ * 不等就退 1。这条命令是 2026-12-01 补上的：在此之前，脚本只校验
+ * **表格自己跟自己对得上**，12.1 写「mac2win 185 项」而实跑 191 项，
+ * `--check` 照样输出「✓ 计数一致」—— 自洽不等于正确，这是两回事。
  *
  * ## 为什么不做成 validate.mjs 的一部分
  *
@@ -33,8 +36,9 @@
  *
  * 用法：
  *   node contracts/doc-counts.mjs --check
- *   node contracts/doc-counts.mjs --min mac2win          # 输出 132
- *   node contracts/doc-counts.mjs --min exeonmac --json  # 输出 {"min":416,...}
+ *   node contracts/doc-counts.mjs --min mac2win          # 输出 191
+ *   node contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
+ *                                       # 实跑数与表格不符则退出码 1
  */
 
 import { readFileSync, existsSync } from 'node:fs'
@@ -191,6 +195,29 @@ function minOf(root, moduleName) {
   return value
 }
 
+/**
+ * 从一份测试日志里读出「实际跑了多少项」。
+ *
+ * 三种汇总行都要认，因为本仓库的测试横跨两个运行器、两个 Node 版本：
+ *
+ *   - Node 22（CI）TAP 风格：`# tests 191`
+ *   - Node 24+ 默认 reporter：`ℹ tests 191`
+ *   - Python unittest：`Ran 552 tests in 302.1s`
+ *
+ * 读不出来时返回 `null`，**绝不返回 0**。0 会让「日志里没有汇总行」
+ * 与「这个模块一项都没跑」长得一样，而后者本该是一次响亮的失败。
+ *
+ * @param {string} text 测试日志全文。
+ * @returns {number | null}
+ */
+export function parseActualCount(text) {
+  const node = /^[#ℹ]\s*tests\s+(\d+)\s*$/mu.exec(text)
+  if (node !== null) return Number(node[1])
+  const python = /^Ran (\d+) tests? in /mu.exec(text)
+  if (python !== null) return Number(python[1])
+  return null
+}
+
 function usage(message) {
   process.stderr.write(
     `${message}\n\n` +
@@ -201,6 +228,8 @@ function usage(message) {
       `  node contracts/doc-counts.mjs --check-tables      # 只查表格结构\n` +
       `  node contracts/doc-counts.mjs --check-sections     # 只查两版小节编号对称\n` +
       `  node contracts/doc-counts.mjs --min <${MODULES.join('|')}>\n` +
+      `  node contracts/doc-counts.mjs --min <模块> --actual <测试日志>\n` +
+      `                                       # 实跑数与 12.1 不符则退出码 1\n` +
       `  node contracts/doc-counts.mjs --list\n`,
   )
   process.exit(2)
@@ -255,6 +284,56 @@ async function main(argv) {
       process.stdout.write(`${name} ${rows.get(name) ?? '?'}\n`)
     }
     process.stdout.write(`total ${total ?? '?'}\n`)
+    return
+  }
+
+  /*
+   * `--min <模块> --actual <日志>`：拿实跑数与 12.1 交叉核对。
+   *
+   * 这是本脚本 2026-12-01 之前缺的那一环。只校验「表格自洽」时，
+   * 12.1 写 mac2win 185 项而实跑 191 项，`--check` 依然退 0 并输出
+   * 「✓ 计数一致」—— 它比的是表格自己跟自己对不对，从不问这个数字
+   * 是否等于测试真的跑了多少。数字的真源是测试，不是文档。
+   *
+   * 与 `--min` 共用同一份表格读取（minOf），所以 CI 一条命令同时得到
+   * 基线与交叉核对：相符就照旧把数字打到 stdout 供 check-no-skips 使用，
+   * 不符就退 1 —— 不匹配的输出必须进 stderr，否则 `MIN=$(...)` 会把
+   * 错误信息当成基线值喂给下一步。
+   */
+  const actualIndex = argv.indexOf('--actual')
+  if (actualIndex >= 0) {
+    const logPath = argv[actualIndex + 1]
+    if (logPath === undefined || logPath.startsWith('-')) {
+      usage('--actual 后面需要测试日志路径')
+    }
+    const minIdx = argv.indexOf('--min')
+    const moduleName = minIdx >= 0 ? argv[minIdx + 1] : undefined
+    if (moduleName === undefined || moduleName.startsWith('-')) {
+      usage('--actual 需要与 --min <模块名> 一起用')
+    }
+    const declared = minOf(root, moduleName)
+    let text
+    try {
+      text = readFileSync(logPath, 'utf8')
+    } catch (error) {
+      process.stderr.write(`✗ 读不到测试日志 ${logPath}：${error.message}\n`)
+      process.exit(1)
+    }
+    const actual = parseActualCount(text)
+    if (actual === null) {
+      process.stderr.write(
+        `✗ ${logPath} 里没有「# tests N」或「Ran N tests」汇总行 —— ` +
+        '读不出实际测试数，也就不能拿它当通过\n')
+      process.exit(1)
+    }
+    if (actual !== declared) {
+      process.stderr.write(
+        `✗ ${moduleName}：12.1 写 ${declared} 项，实际跑了 ${actual} 项` +
+        `（差 ${actual - declared}）\n` +
+        '  改 README 12.1，不要改这条断言 —— 数字的真源是实测输出。\n')
+      process.exit(1)
+    }
+    process.stdout.write(`${declared}\n`)
     return
   }
 
@@ -313,7 +392,7 @@ async function main(argv) {
     return
   }
 
-  usage('需要 --check / --check-counts / --check-appendix / --check-sections / --min / --list 之一')
+  usage('需要 --check / --check-counts / --check-appendix / --check-sections / --min / --actual / --list 之一')
 }
 
 if (process.argv[1] !== undefined && process.argv[1].endsWith('doc-counts.mjs')) {

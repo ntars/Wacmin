@@ -294,6 +294,84 @@ describe('--min 供 CI 取基线', () => {
   })
 })
 
+describe('--actual 拿实跑数与表格交叉核对', () => {
+  /*
+   * 这一组守的是本脚本 2026-12-01 之前的失明：只校验「表格自洽」时，
+   * 12.1 写 mac2win 185 项而实跑 191 项，`--check` 照样输出
+   * 「✓ 计数一致」并退 0。自洽不等于正确 —— 数字的真源是测试输出。
+   */
+  const log = (name, text) => {
+    const dir = mkdtempSync(join(tmpdir(), 'doc-log-'))
+    const path = join(dir, name)
+    writeFileSync(path, text, 'utf8')
+    return path
+  }
+
+  test('实跑数与 12.1 相符时，把数字打到 stdout 供 CI 取基线', () => {
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const path = log('m2w.log', '✔ 一条用例\n# tests 132\n# pass 132\n# fail 0\n')
+    const r = run(['--min', 'mac2win', '--actual', path], root)
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout.trim(), '132')
+  })
+
+  test('实际多于声明时失败，并报出两个数字与差值', () => {
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const path = log('m2w.log', '# tests 191\n# pass 191\n')
+    const r = run(['--min', 'mac2win', '--actual', path], root)
+    assert.equal(r.status, 1, `应判失败，实际 rc=${String(r.status)}：${r.stdout}`)
+    assert.match(r.stderr, /12\.1 写 132 项/u)
+    assert.match(r.stderr, /实际跑了 191 项/u)
+    /*
+     * 失败信息必须进 stderr。若它被打到 stdout，CI 的
+     * `MIN=$(node ... --min mac2win --actual log)` 会把这句中文当成
+     * 基线值喂给 check-no-skips，后者只会报「不是数字」而不是根因。
+     */
+    assert.equal(r.stdout.trim(), '', `失败时 stdout 应为空，实际：${r.stdout}`)
+  })
+
+  test('Node 24+ 的「ℹ tests N」汇总行也认', () => {
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const path = log('m2w.log', 'ℹ tests 132\nℹ pass 132\nℹ fail 0\n')
+    assert.equal(run(['--min', 'mac2win', '--actual', path], root).status, 0)
+  })
+
+  test('Python unittest 的「Ran N tests in」也认', () => {
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const path = log('eom.log', '....\n----\nRan 416 tests in 302.114s\n\nOK\n')
+    const r = run(['--min', 'exeonmac', '--actual', path], root)
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout.trim(), '416')
+  })
+
+  test('日志里没有汇总行时失败，不退回 0', () => {
+    /*
+     * 退回 0 会让「日志被截断 / 没跑起来」与「这个模块一项都没有」
+     * 长得一样，而后者本该是一次响亮的失败。
+     */
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const path = log('empty.log', '什么汇总都没有\n')
+    const r = run(['--min', 'mac2win', '--actual', path], root)
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /没有「# tests N」/u)
+  })
+
+  test('日志文件不存在时失败', () => {
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const r = run(['--min', 'mac2win', '--actual', join(root, 'nope.log')], root)
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /读不到测试日志/u)
+  })
+
+  test('只给 --actual 不给 --min 时报用法错误（退出码 2）', () => {
+    const root = makeRoot({ 'README.md': zhTable(BASE, BASE_TOTAL) })
+    const path = log('m2w.log', '# tests 132\n')
+    const r = run(['--actual', path], root)
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /--actual 需要与 --min/u)
+  })
+})
+
 describe('对真实仓库的断言', () => {
   test('本仓库当前 12.1 表格自洽', () => {
     /*

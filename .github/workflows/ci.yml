@@ -170,6 +170,38 @@ jobs:
           else
             python3 -m wepack layers build base --timeout 600
           fi
+      - name: 缓存 dotnet 层
+        # acceptance 的 `exeonmac-deps` 跑的就是 tests/check_deps.py，而它现在
+        # 把 dotnet 层与 dwrite 探针算作「依赖」。不建这两样，这一组会红在
+        # 「缺工具路径必须退 5」上 —— 那是查依赖的断言，不是缺工具的断言，
+        # 混在一起会把人往错方向带。
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/layers/dotnet
+          key: wexe-dotnet-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 构建 dotnet 层
+        working-directory: exeonmac
+        run: |
+          fw="$HOME/Library/Application Support/wexe/layers/dotnet/drive_c/windows/Microsoft.NET/Framework"
+          if ls "$fw"/*/mscorlib.dll >/dev/null 2>&1; then
+            echo "dotnet 层已在缓存中"
+          else
+            python3 -m wepack layers build dotnet --timeout 600
+          fi
+      - name: 建 DirectWrite 探针
+        working-directory: exeonmac
+        run: |
+          cache="$HOME/Library/Caches/cargo-xwin"
+          mkdir -p "$cache"
+          ln -sf "$(xcrun -f clang)" "$cache/clang-cl"
+          lld=$(find "$HOME/.rustup" -name rust-lld -type f | head -1)
+          if [ -z "$lld" ]; then
+            echo "找不到 rust-lld：runner 上的 Rust 工具链不在预期位置"
+            exit 1
+          fi
+          ln -sf "$lld" "$cache/lld-link"
+          sh tools/dwrite-probe/build.sh
+
       - name: 缺工具路径必须退 5，而不是 0
         # C3.1：ok（有没有查出问题）与 complete（是不是全验了）是两个维度。
         # 这一组此前是三条 `--help` 断言 —— 它们测的是参数解析，而且因为

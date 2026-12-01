@@ -83,6 +83,10 @@ jobs:
           (cd exeonmac && python3 -m unittest discover -s tests -v) >> "$log" 2>&1
           echo "RC_tests=$?" >> "$log"
           {
+            echo '=== stage markers ==='
+            grep -n '^### \|^RC_' "$log" | head -20
+            echo '=== runtime install tail ==='
+            sed -n '1,40p' "$log"
             echo '=== FAIL/ERROR ==='
             grep -n -B2 -A20 'FAIL:\|ERROR:' "$log" | head -300
             echo '=== summary ==='

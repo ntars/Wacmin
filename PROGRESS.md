@@ -2,15 +2,15 @@
 
 ## 状态
 - phase: M6
-- completed: [T-FIX-01, T-FIX-02, T-FIX-03, T-FIX-04, T-FIX-05, T-M4-01, T-M6-01, T-M6-02, T-0A-06]
+- completed: [T-FIX-01, T-FIX-02, T-FIX-03, T-FIX-04, T-FIX-05, T-M4-01, T-M6-01, T-M6-02, T-0A-06, T-0.2-01]
 - open_blockers: [M5 需干净环境整链（含 Windows 侧），本机 macOS 无法完成 → 人工（见 TODO.md）]
-- current_card: T-0A-06
-- evidence: [doc-counts 1506 四项绿, acceptance --honesty 28/28, artefacts 6 tgz + SHA256SUMS OK + MANIFEST complete=true, 退码表 9 行含处置列, issue 模板 required:true ×7, ACCEPTANCE.sha256 封存 19 个判据文件且 --verify 退 0]
+- current_card: T-0.2-01
+- evidence: [doc-counts 1506 四项绿, acceptance --honesty 28/28, artefacts 6 tgz + SHA256SUMS OK + MANIFEST complete=true, 退码表 9 行含处置列, issue 模板 required:true ×7, ACCEPTANCE.sha256 封存 21 个判据文件且 --verify 退 0, exit-matrix 9 码 7 live + 2 contract 全对, 判据 6 版本单改实测 133+287 全绿]
 
 ## 断点
 - 上一条命令：`cd /Users/ntars/Documents/Github/Wacmin && node tools/acceptance-ledger.mjs --verify`
-- 下一条命令：`cd /Users/ntars/Documents/Github/Wacmin && node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node --test contracts/ && node tools/acceptance-ledger.mjs --verify`
-- 成功判据：`✓ 契约自洽`、四项 `✓`、`ℹ fail 0`、`19 个文件与台账一致`
+- 下一条命令：`cd /Users/ntars/Documents/Github/Wacmin && node contracts/exit-matrix.mjs --with-interrupt && node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node --test contracts/ && node tools/acceptance-ledger.mjs --verify`
+- 成功判据：`9 个码 …全部与契约一致`、`✓ 契约自洽`、四项 `✓`、`ℹ fail 0`、`21 个文件与台账一致`
 
 ## 阻塞
 - M5 正式发布：需干净环境（新容器 + Windows 侧）按 README 整链跑通，macOS 单机无法自证；按 0A.4 第 7 条转人工，不用 mock 顶替
@@ -25,6 +25,10 @@
 - `shasum -a 256 -c artefacts/SHA256SUMS`（第一遍）→ 退出 1，六行 `FAILED open or read`：SUMS 里是裸文件名而从仓库根跑。改为 `artefacts/<file>` 前缀后退出 0
 - `.github/ISSUE_TEMPLATE/bug_report.yml` → Python 文本核对：`required: true` ×7，含 `命令原文`/`退出码`/`日志` 三节
 - 台账封存后重打 artefacts：`gitHead` 由 `7a4d61d` 更新为 `af7a8c7`、`workingTreeDirty` false（`dirtyScope` 注明封包自身不计入）；`shasum -a 256 -c artefacts/SHA256SUMS` 六行全 OK
+- `node contracts/exit-matrix.mjs --with-interrupt` → 退出 0，末行 `9 个码：7 live / 2 contract / 0 skip；全部与契约一致`；单独跑（不带开关）为 `6 live / 2 contract / 1 skip`
+- `node --test contracts/exit-matrix.test.mjs` → 退出 0，`ℹ pass 4 / fail 0`；contracts 套件 152 全绿
+- 判据 6 实测：`win2mac/package.json` 0.2.0 → 0.2.1 后 `validate` 退 0、`doc-counts --check` 退 0、`node --test win2mac/test/` 133/133、`node --test mac2win/test apponwin/test` 287/287；随后改回 0.2.0，`git status` 无残留
+- 已知偏差（未改代码）：码 1 的触发是 `--out` 不可写时 `EPERM` 兜底成 `M2W_9999`，语义更接近输入错误（2）；记入 README §15.36
 - `node --test tools/acceptance-ledger.test.mjs` → 退出 0，`ℹ pass 8 / fail 0`；`node tools/acceptance-ledger.mjs --seal --confirm` → `已封存 19 个文件`；`--verify` → 退出 0，`19 个文件与台账一致（其中 0 个已登记改动）`
 - `--seal` 不带 `--confirm` → 退出 2 且不写台账（测试 `--seal 不带 --confirm 退 2，且不写台账`）；改断言未登记 → 退出 1 并点名 `MODIFIED (未登记)`
 - 退码表（README.md:770 / README_EN.md:770）→ 9 行 × 4 列；`node contracts/doc-counts.mjs --check` 退出 0，`table-guard.test.mjs` 8 pass / 0 fail（第一遍 EN 表头仍 3 列，被守卫抓出 9 处，补表头后绿）

@@ -30,20 +30,29 @@ jobs:
           # 这个脚本是「契约是否被遵守」的唯一权威，但它此前没有任何测试。
           # 后果是两处失明长期存在：additionalProperties: false 从不执行、
           # 段位按首字符推桶导致 9999 段永远命中不了 —— 检查器自己不会说话。
-          node --test contracts/validate.test.mjs > /tmp/contracts-tests.log 2>&1 || {
-            tail -40 /tmp/contracts-tests.log
+          # 跑整个 contracts 目录，不是单个文件。
+          # 此前这里只跑 validate.test.mjs（52 项），却拿 12.1 里 contracts
+          # 的总数（152 项）当 MIN 比对 —— 52 < 152 恒成立，这一步从一开始
+          # 就是红的。基线比对必须对「同一批测试」：要么跑全套，要么把
+          # MIN 收到单文件，前者才是 12.1 想守的东西。
+          # 必须给 glob：Node 22 的 `--test` 不接受目录参数（会被当成模块
+          # 入口去 require，直接 MODULE_NOT_FOUND）；Node 24 才支持目录。
+          node --test "contracts/*.test.mjs" > /tmp/contracts-tests.log 2>&1 || {
+            tail -60 /tmp/contracts-tests.log
             exit 1
           }
-          grep -E "^# (tests|pass|fail|skipped)" /tmp/contracts-tests.log
+          # 汇总行有两种写法：Node 20/22 是 `# tests 152`，Node 24+ 是
+          # `ℹ tests 152`。只认一种，换 Node 版本后这里会静默变成空匹配。
+          grep -E "^[#ℹ] (tests|pass|fail|skipped)" /tmp/contracts-tests.log
           # 只关注「跳过的绿」：node --test 有 t.skip() 时退出码仍是 0
-          awk -F' ' '/^# skipped/ { if ($3 != 0) exit 1 }' /tmp/contracts-tests.log
-          awk -F' ' '/^# fail/ { if ($3 != 0) exit 1 }' /tmp/contracts-tests.log
+          awk -F' ' '/^[#ℹ] skipped/ { if ($3 != 0) exit 1 }' /tmp/contracts-tests.log
+          awk -F' ' '/^[#ℹ] fail/ { if ($3 != 0) exit 1 }' /tmp/contracts-tests.log
           # 用例数只许增不许减，否则等于有人删了断言。
           # 基线从 README 12.1 读，不再硬编码 —— 硬编码等于把同一个数字
           # 在第三处又存一份，而这正是 doc-counts 要根治的病。
           MIN=$(node contracts/doc-counts.mjs --min contracts)
           echo "contracts 基线 ${MIN} 项（取自 README 12.1）"
-          awk -F' ' -v min="$MIN" '/^# tests/ { if ($3 < min) exit 1 }' /tmp/contracts-tests.log
+          awk -F' ' -v min="$MIN" '/^[#ℹ] tests/ { if ($3 < min) exit 1 }' /tmp/contracts-tests.log
       - name: 退出码与错误码配对不准分叉
         run: |
           # 每份报告里 exitCode 与 error.code 必须落在契约声明的同一格。
@@ -67,8 +76,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: 安装打包工具
         run: brew install makensis sevenzip
+      - name: 缓存 wine 运行时
+        # test/flutter-e2e.test.mjs 要拿一个「真的 PE32/i386」当 Flutter 主程序，
+        # 它取的是 wine 运行时的 clock.exe。这个 job 此前没装运行时，
+        # 于是断言 `pe !== null` 直接红 —— 不是测试虚，是环境缺件。
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/runtime
+          key: wexe-wine-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 装 wine 运行时（只为测试夹具里的真实 PE）
+        working-directory: exeonmac
+        run: python3 -m wepack runtime install
       - name: 跑测试
         working-directory: mac2win
         run: |

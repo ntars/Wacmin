@@ -1,0 +1,101 @@
+name: diag
+
+# 临时诊断：把失败日志贴成提交评论（无 token 也能读）。定位完即删。
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 全流程取证
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          log="$GITHUB_WORKSPACE/diag-log.txt"
+          : > "$log"
+          echo '### doc-counts' >> "$log"
+          node contracts/doc-counts.mjs --check >> "$log" 2>&1; echo "RC=$?" >> "$log"
+          echo '### doc-counts test' >> "$log"
+          node --test contracts/doc-counts.test.mjs >> "$log" 2>&1; echo "RC=$?" >> "$log"
+          echo '### validate' >> "$log"
+          node contracts/validate.mjs >> "$log" 2>&1; echo "RC=$?" >> "$log"
+          echo '### contracts tests' >> "$log"
+          node --test "contracts/*.test.mjs" >> "$log" 2>&1; echo "RC=$?" >> "$log"
+          echo '### exit-matrix' >> "$log"
+          node contracts/exit-matrix.mjs --with-interrupt >> "$log" 2>&1; echo "RC=$?" >> "$log"
+          {
+            echo '=== stage markers ==='
+            grep -n '^### \|^RC_' "$log"
+            echo '=== not ok ==='
+            grep -n -A22 'not ok' "$log" | head -400
+            echo '=== sums ==='
+            grep -nE '^[#ℹ] (tests|pass|fail|skipped)' "$log" | tail -20
+          } > "$GITHUB_WORKSPACE/diag-tail.txt"
+          true
+      - name: comment
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            const path = require('path')
+            let tail = 'no log'
+            try {
+              tail = fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, 'diag-tail.txt'), 'utf8')
+            } catch (error) {
+              tail = `diag-tail.txt 读不到：${error.message}`
+            }
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              commit_sha: context.sha,
+              body: 'diag contracts(ubuntu):\n```\n' + tail.slice(-60000) + '\n```',
+            })
+
+  honesty:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 装工具
+        continue-on-error: true
+        run: brew install makensis sevenzip
+      - name: 全流程取证
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          log="$GITHUB_WORKSPACE/diag-log.txt"
+          node contracts/acceptance.mjs --honesty --skip-exeonmac-tests > "$log" 2>&1
+          echo "RC=$?" >> "$log"
+          tail -80 "$log" > "$GITHUB_WORKSPACE/diag-tail.txt"
+          true
+      - name: comment
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            const path = require('path')
+            let tail = 'no log'
+            try {
+              tail = fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, 'diag-tail.txt'), 'utf8')
+            } catch (error) {
+              tail = `diag-tail.txt 读不到：${error.message}`
+            }
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              commit_sha: context.sha,
+              body: 'diag honesty(macOS):\n```\n' + tail.slice(-60000) + '\n```',
+            })

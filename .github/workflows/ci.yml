@@ -8,12 +8,21 @@ on:
 jobs:
   contracts:
     name: 契约自检
-    runs-on: ubuntu-latest
+    # 必须是 macOS，不是 ubuntu：exit-matrix 的「码 1」与「码 130」都要真跑
+    # `mac2win build`，build 需要 makensis 与 7zz。ubuntu 上没有这两个，
+    # build 直接退 5（缺依赖），矩阵于是看到 rc=5 而不是 1/130 —— 2026-12-01
+    # 实测就是这样：`✗ 1 live rc=5（期望 1）`、`✗ 130 live rc=5`。
+    # 在 macOS 上装好工具再跑，矩阵验的才是「码本身」。
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: 安装打包工具
+        # exit-matrix 的 live 行要真跑 build；缺 makensis 会退 5，
+        # 五个 live 行会一起变成「缺依赖」，矩阵失去判别力。
+        run: brew install makensis sevenzip
       - name: 文档里的测试计数自洽
         run: |
           # README 12.1 声称自己是「测试计数的唯一来源」，但此前没有任何
@@ -128,10 +137,39 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: 安装打包工具
         # mac2win 的缺 7-Zip 断言要现场造一个真产物，造产物需要 makensis
         # 与 7zz；验的恰恰是「7-Zip 被拿掉以后」的行为。
-        run: brew install makensis sevenzip
+        # innoextract 是 exeonmac doctor 的依赖项之一，acceptance 的
+        # `honesty:console-doctor` 会聚合四个方向的 doctor，缺它即 rc=5。
+        run: brew install makensis sevenzip innoextract
+      - name: 缓存 wine 运行时
+        # tests:mac2win 里的 Flutter 闭环要真 PE32/i386（wine 的 clock.exe），
+        # console doctor 也要 wine。没有运行时，这一组会有 4 项红：
+        # tests:mac2win、exeonmac-deps、console-doctor、honesty:console-doctor。
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/runtime
+          key: wexe-wine-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 装 wine 运行时
+        working-directory: exeonmac
+        run: python3 -m wepack runtime install
+      - name: 缓存 base 层
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/layers
+          key: wexe-base-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 构建 base 层
+        working-directory: exeonmac
+        run: |
+          if [ -f "$HOME/Library/Application Support/wexe/layers/base/drive_c/windows/notepad.exe" ]; then
+            echo "base 层已在缓存中"
+          else
+            python3 -m wepack layers build base --timeout 600
+          fi
       - name: 缺工具路径必须退 5，而不是 0
         # C3.1：ok（有没有查出问题）与 complete（是不是全验了）是两个维度。
         # 这一组此前是三条 `--help` 断言 —— 它们测的是参数解析，而且因为

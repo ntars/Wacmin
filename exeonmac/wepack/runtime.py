@@ -40,11 +40,31 @@ from .tools import TEXT_MODE
 from .errors import InstallFailed, MissingDependency, UsageError
 
 #: 默认下载源。Gcenx 的 devel 构建，macOS x86_64。
+#:
+#: 资产名在 2026-10 换过一次：`-osx64` 改名成 `-macos-x64`。改名的同时
+#: 旧名资产被删，于是硬编码旧名的下载在干净机器上直接 404 —— 本机因为有
+#: 缓存一直没暴露，CI 一跑就是 `RC_runtime=5`。这里按优先级列出两种名字，
+#: 404 时换下一个，不要再把某一个名字当成永恒事实。
 DEFAULT_WINE_VERSION = "11.21"
-DEFAULT_WINE_URL = (
-    "https://github.com/Gcenx/macOS_Wine_builds/releases/download/"
-    f"{DEFAULT_WINE_VERSION}/wine-devel-{DEFAULT_WINE_VERSION}-osx64.tar.xz"
+WINE_ASSET_CANDIDATES = (
+    f"wine-devel-{DEFAULT_WINE_VERSION}-macos-x64.tar.xz",
+    f"wine-devel-{DEFAULT_WINE_VERSION}-osx64.tar.xz",
 )
+_WINE_RELEASE_BASE = (
+    "https://github.com/Gcenx/macOS_Wine_builds/releases/download/"
+    f"{DEFAULT_WINE_VERSION}/"
+)
+DEFAULT_WINE_URL = _WINE_RELEASE_BASE + WINE_ASSET_CANDIDATES[0]
+
+
+def candidate_urls(version: str = DEFAULT_WINE_VERSION) -> list[str]:
+    """按顺序列出可用的下载 URL（资产名换过一次，见上面的注释）。"""
+    base = (
+        "https://github.com/Gcenx/macOS_Wine_builds/releases/download/"
+        f"{version}/"
+    )
+    return [base + name.replace(DEFAULT_WINE_VERSION, version)
+            for name in WINE_ASSET_CANDIDATES]
 
 #: CrossOver / Whisky 可能放 wine 的位置，按优先级
 VENDOR_PATHS = (
@@ -452,17 +472,31 @@ def install(*, archive: Path | None = None, url: str = DEFAULT_WINE_URL,
     if from_vendor:
         return install_from_vendor()
 
-    # 本地 cache 里已有就直接用
-    cached = cache_dir() / Path(url).name
-    if cached.is_file():
-        return install_from_archive(cached)
+    # 本地 cache 里已有就直接用（两种资产名都看一眼，旧名缓存仍算数）
+    for candidate in candidate_urls():
+        cached = cache_dir() / Path(candidate).name
+        if cached.is_file():
+            return install_from_archive(cached)
 
-    downloaded = download(url, progress=progress)
-    return install_from_archive(downloaded)
+    # 逐个候选名试：上游改过资产名，第一个 404 不代表没有可用的包。
+    problems: list[str] = []
+    for candidate in candidate_urls():
+        try:
+            downloaded = download(candidate, progress=progress)
+        except MissingDependency as exc:
+            problems.append(str(exc))
+            continue
+        return install_from_archive(downloaded)
+
+    raise MissingDependency(
+        "下载失败：所有候选资产名都取不到",
+        hint="\n".join(problems) + f"\n可手动下载后放到 {cache_dir()}",
+    )
 
 
 __all__ = [
-    "DEFAULT_WINE_VERSION", "DEFAULT_WINE_URL", "VENDOR_PATHS",
+    "DEFAULT_WINE_VERSION", "DEFAULT_WINE_URL", "WINE_ASSET_CANDIDATES",
+    "candidate_urls", "VENDOR_PATHS",
     "RuntimeInfo", "runtime_dir", "cache_dir", "inspect",
     "find_vendor_wine", "install_from_vendor", "install_from_archive",
     "download", "install", "sha256_of",

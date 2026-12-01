@@ -1621,6 +1621,33 @@ class TestRuntime(IsolatedWexe):
         self.assertTrue(info.installed)
         self.assertTrue(info.problems)
 
+    def test_wine_asset_name_is_current(self) -> None:
+        """默认资产名必须是上游现在还在的那一个。
+
+        上游 2026-10 把 `-osx64` 改成 `-macos-x64` 并删掉旧资产。硬编码旧名
+        时，本机因为 cache 命中一直正常，干净机器上第一次下载就是 404：
+        CI 的 `runtime install` 退出码 5，随后 wine 相关测试全报
+        「未找到 wine」。这条锁住「默认 URL 用新名」。
+        """
+        from wepack import runtime
+
+        self.assertTrue(
+            runtime.DEFAULT_WINE_URL.endswith("-macos-x64.tar.xz"),
+            f"默认 URL 仍指向旧资产名：{runtime.DEFAULT_WINE_URL}",
+        )
+
+    def test_wine_asset_candidates_fall_back_to_old_name(self) -> None:
+        """第二种候选名要保留旧写法：万一上游又改回去，仍能取到包。"""
+        from wepack import runtime
+
+        urls = runtime.candidate_urls()
+        self.assertGreaterEqual(len(urls), 2, f"候选不足：{urls}")
+        self.assertTrue(urls[0].endswith("-macos-x64.tar.xz"), urls[0])
+        self.assertTrue(urls[1].endswith("-osx64.tar.xz"), urls[1])
+        # 版本号要跟着走，不能把 11.21 写死在每个候选里
+        swapped = runtime.candidate_urls("9.9")
+        self.assertTrue(all("/9.9/" in u for u in swapped), swapped)
+
     def test_install_from_archive_missing_binary(self) -> None:
         from wepack import runtime
         from wepack.errors import MissingDependency

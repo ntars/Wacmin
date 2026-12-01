@@ -2428,13 +2428,13 @@ Performance in each direction is determined by its foundation; this project only
 | Subproject | Tests | Duration | Notes |
 |---|---|---|---|
 | mac2win | 191 | about 23 seconds | Includes 12 PE truncation guards (section-table declared length / optional-header field span / section table past the end / the one-byte-short boundary / the `gui:false` path / 4 KiB-window re-read / genuinely illegal e_lfanew kept apart from genuinely truncated, see 15.32), framework default build-command coverage guards and a Flutter end-to-end artefact loop |
-| exeonmac | 552 | about 5m2s | Includes on-the-spot NSIS / Inno compilation, 3 real wine installs, 2 real layer builds, 2 matches against real layers, 3 import-time side-effect guards (static repo-wide scan, dynamic sentinel, scan-scope guard), 2 in-window signal tests (SIGTERM / SIGINT, window widened by a fake wine), 10 font-substitution format/root-key/check guards (2 of which scan the real binaries for both font paths), 6 restart-suppression one-shot-stamp guards + 1 real-wine landing check, 7 registry-write-site inventory guards (inventory equals reality / no ghost entries / stamp mechanism present / no `reg add` / the scanner itself has teeth / comments are not hits / the placeholder path must not import), and 21 DirectWrite-probe guards (slot self-test / macro-only / glyph coverage / pixel rasterization / three rendering modes / pure-function landing checks / four real-wine arms, one of them a Latin-only alias negative control), 9 guards on "truncated is not the wrong format" wording (PE shorter than the DOS header / PE cut before the COFF header / e_lfanew genuinely illegal / CFB shorter than 512 / CFB magic genuinely wrong / detect's evidence chain must not contradict itself / a genuinely non-PE file still says non-PE, see 15.30), and 18 guards on "incomplete file is not a missing resource" (`pe.truncated()` predicate 5 / the three kinds of empty from `resources()` 5 / ICONDIR and payload truncation at the icon layer 8, see 15.31) |
+| exeonmac | 554 | about 5m2s | Includes on-the-spot NSIS / Inno compilation, 3 real wine installs, 2 real layer builds, 2 matches against real layers, 3 import-time side-effect guards (static repo-wide scan, dynamic sentinel, scan-scope guard), 2 in-window signal tests (SIGTERM / SIGINT, window widened by a fake wine), 10 font-substitution format/root-key/check guards (2 of which scan the real binaries for both font paths), 6 restart-suppression one-shot-stamp guards + 1 real-wine landing check, 7 registry-write-site inventory guards (inventory equals reality / no ghost entries / stamp mechanism present / no `reg add` / the scanner itself has teeth / comments are not hits / the placeholder path must not import), and 21 DirectWrite-probe guards (slot self-test / macro-only / glyph coverage / pixel rasterization / three rendering modes / pure-function landing checks / four real-wine arms, one of them a Latin-only alias negative control), 9 guards on "truncated is not the wrong format" wording (PE shorter than the DOS header / PE cut before the COFF header / e_lfanew genuinely illegal / CFB shorter than 512 / CFB magic genuinely wrong / detect's evidence chain must not contradict itself / a genuinely non-PE file still says non-PE, see 15.30), and 18 guards on "incomplete file is not a missing resource" (`pe.truncated()` predicate 5 / the three kinds of empty from `resources()` 5 / ICONDIR and payload truncation at the icon layer 8, see 15.31) |
 | win2mac | 133 | about 2 seconds | |
 | apponwin | 96 | about 0.5 seconds | |
 | console | 254 | about 23 seconds | Includes 8 line-break quality guards + 11 keyboard-focus guards |
 | ai | 132 | about 9 seconds | |
 | contracts | 152 | about 6 seconds | Includes documentation-count, Appendix C guard, table-scope guard, 8 table-structure guards (cell count per block against the header, see 15.29⑦) and 20 section-number symmetry guards (including Chinese-numeral top-level chapters, see 15.32⑧) plus 7 `--actual` cross-checks (see 15.33) and 4 exit-code matrix tests (nine codes each bound to a real command, see 15.36) |
-| **Total** | **1510** | — | See "0 skipped repository-wide" below |
+| **Total** | **1512** | — | See "0 skipped repository-wide" below |
 
 **Zero skips repository-wide.** This is not a nice-looking number but a hard constraint: both `OK (skipped=N)` and `# skipped N` exit with status 0, so a skipped test looks exactly like a passing one in the report. Two cases of "CI green while the guard was off duty" were measured:
 
@@ -5055,7 +5055,7 @@ This round added no features: it turned three paths that claimed "verified" into
 | Segments | **9** (1000/2000/3000/4000/5000/6000/7000/9000/9999) | `segments` in `contracts/error-prefixes.json` |
 | Prefixes | **4** (`M2W`/`EOM`/`AOW`/`W2M`) + 2 reserved (`WAC`/`CNT`) | same file |
 | Report direction instances | **4** (schema `direction` enum); **3** produced a real `--json` report this round (mac2win verify / win2mac verify / apponwin assess) | `contracts/run-report.schema.json` plus three live runs |
-| Total tests | **1510** (mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 152) | `node contracts/doc-counts.mjs --check` |
+| Total tests | **1512** (mac2win 191 / exeonmac 554 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 152) | `node contracts/doc-counts.mjs --check` |
 | Acceptance items | **28/28** (24 default without artefacts + 4 honesty items; `27/27` with `--skip-exeonmac-tests`) | final line of `node contracts/acceptance.mjs --honesty` |
 
 All five cards land on one distinction: **`ok` (did the check find a problem) is not `complete` (was every item actually checked)**. mac2win without 7-Zip exits 5 and states "5 items not verified"; win2mac assembling a `.app` off macOS exits 5 and states "1 item not verified"; `apponwin spike` on a non-Windows host exits 5 and reports "unverified". Those 5s are kept apart from the 7 that means "checked and failed", and `complete` / `unverified` are kept apart in the report. `successReport` used to return `complete: true, unverified: []` unconditionally, which is the tool announcing on the artefact's behalf that everything was checked.
@@ -5120,7 +5120,7 @@ Then reverted to `0.2.0` (`git status` clean). No version coupling between direc
 | 2 | A missing dependency says what is missing and how to install it | `honesty:mac2win-missing-7zip` / `win2mac-missing-plutil` / `apponwin-missing-wsl2`, each `rc=5` with install guidance | ✅ |
 | 3 | `ok=true` never hides "not really checked" | `ok` and `complete` are orthogonal; incomplete verification exits 5 (§15.34) | ✅ |
 | 4 | One semantic, one code across four directions | `acceptance`'s `fail:*` cross-check; in `exit-matrix`, codes 3/4/5/7 each come from a different direction | ✅ |
-| 5 | README numbers match reality | `doc-counts --check` four green (1510 tests) | ✅ |
+| 5 | README numbers match reality | `doc-counts --check` four green (1512 tests) | ✅ |
 | 6 | Each direction upgrades alone | version-only change to `win2mac` → contract, docs, win2mac 133, mac2win+apponwin 287 all green | ✅ |
 | 7 | Artefacts are verifiable (hash, arch, file list) | ten `mac2win verify` checks, `wepack build` checks, `artefacts/SHA256SUMS` six OK | ✅ |
 | 8 | Runs in a clean environment per README | needs a fresh container plus a Windows host; a single macOS machine cannot self-certify, so per 0A.4 rule 7 it goes to a human | ⛔ human |
@@ -5142,7 +5142,14 @@ Also hardened a fragile pattern: the summary match went from `^# (tests|pass|fai
 
 Reproduced 1 and 2 locally on Node 22.20.0 (before: `# tests 1 / fail 1`; after: `# tests 152 / pass 152`), and 3 with a clean HOME plus a fresh clone: `# tests 191 / pass 190 / fail 1`, the failure being `Flutter 发布目录可构建 NSIS 与 zip` with `error: '需要 wine 自带真实 PE 作 Flutter 主程序'`.
 
-Two jobs are still red and undiagnosed: `win2mac（Windows）` and `exeonmac（macOS arm64）`. The former is 133/133 green on darwin, so the difference can only be the Windows branches; the latter is 552/552 green on this machine, so the difference can only be the runner's Python or toolchain. **Without a GitHub token the job logs are unreachable** (`api.github.com/.../logs` returns 403 anonymously), so diagnosis is push-and-observe. Both are recorded as undiagnosed, not as fixed.
+The other two red jobs were real problems too — they just needed the logs:
+
+| Job | Failing item | Root cause | Fix |
+|---|---|---|---|
+| win2mac (Windows) | `darwin：警告里说 plutil 已执行` | `platform: 'darwin'` switches the rules, not the tools. A Windows host has no real plutil, so `plutilLint` reports "unavailable" and the warning never says "checked" — always green on macOS, so the hole stayed hidden | gate on "the host is darwin", otherwise skip with the reason printed |
+| exeonmac (macOS arm64) | `test_cleanup_success_does_not_log_noise` and one more, `MissingDependency: 未找到 wine` | upstream renamed the wine asset from `-osx64` to `-macos-x64` in 2026-10 and deleted the old one, so a hardcoded old name 404s on a clean machine (`RC_runtime=5`); this machine had `runtime/cache`, so it always worked | default URL moves to the new name, the old name stays as a second candidate with an automatic fallback on 404 (`runtime.candidate_urls()`), plus 2 tests locking the naming |
+
+Those logs are equally unreachable (403 anonymously). The last step was a **temporary** `diag.yml` that posts the tail of the failing log as a commit comment (`github-script` plus `contents: write`), removed right after reading it — it only exists in the three intermediate commits, never in the final tree. The trick is recorded here because "CI red only in an environment the runner has" is exactly the case where this is the shortest token-free path to evidence.
 
 ## 16. Changelog
 
@@ -5606,7 +5613,7 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 | 2 | Four entry points healthy | `node console/bin/wacmin-console.mjs doctor` | All four directions report `ok: true` |
 | 3 | ExeOnMac dependencies | `cd exeonmac && python3 tests/check_deps.py` | Exit 0, prints "dependencies complete" |
 | 3b | One-command execution | `node contracts/acceptance.mjs`; add `--artifacts` when real artefacts are present in the repo-root `.acceptance/`; `--honesty` also runs the four missing-tool paths | Every item reports `PASS`, final line `24/24 passed` (default; artefact items auto-skip when absent) / `27/27 passed` (with artefacts) / `28/28 passed` (`--honesty`; `27/27` with `--skip-exeonmac-tests`) |
-| 4 | Full automated tests | The seven test commands in 18.2 | All exit 0; `fail=0` and `skipped=0`; ExeOnMac reports `Ran 552 tests / OK` |
+| 4 | Full automated tests | The seven test commands in 18.2 | All exit 0; `fail=0` and `skipped=0`; ExeOnMac reports `Ran 554 tests / OK` |
 | 5 | Mac2Win release artefact | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | Produces `e2e-1.0.0-x86-setup.exe` (~20 MB); report validates |
 | 6 | Mac2Win artefact re-check | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | Verification passes (exit 0). The in-build report has **11** green checks including per-file payload hashes; a standalone `verify` has no build manifest to compare against, so it runs **10** — see 15.6 |
 | 7 | ExeOnMac release artefact | `cd exeonmac && python3 -m wepack build <installer> --out /tmp/apps` | Exit 0, all ten `[OK]` checks, valid `Info.plist` |

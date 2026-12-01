@@ -1,0 +1,131 @@
+name: diag
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  honesty:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 装工具
+        continue-on-error: true
+        run: brew install makensis sevenzip innoextract
+      - name: 缓存 wine 运行时
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/runtime
+          key: wexe-wine-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 装 wine 运行时
+        continue-on-error: true
+        working-directory: exeonmac
+        run: python3 -m wepack runtime install
+      - name: 缓存 base 层
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/layers
+          key: wexe-base-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 构建 base 层
+        continue-on-error: true
+        working-directory: exeonmac
+        run: |
+          if [ -f "$HOME/Library/Application Support/wexe/layers/base/drive_c/windows/notepad.exe" ]; then
+            echo "base 层已在缓存中"
+          else
+            python3 -m wepack layers build base --timeout 600
+          fi
+      - name: 取证
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          log="$GITHUB_WORKSPACE/diag-log.txt"
+          node contracts/acceptance.mjs --honesty --skip-exeonmac-tests > "$log" 2>&1
+          echo "RC=$?" >> "$log"
+          {
+            echo '=== FAIL lines ==='
+            grep -n '^FAIL\|失败项' "$log" | head -20
+            echo '=== tail ==='
+            tail -60 "$log"
+          } > "$GITHUB_WORKSPACE/diag-tail.txt"
+          true
+      - name: comment
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs'); const path = require('path')
+            let tail = 'no log'
+            try { tail = fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, 'diag-tail.txt'), 'utf8') } catch (e) { tail = `读不到：${e.message}` }
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner, repo: context.repo.repo, commit_sha: context.sha,
+              body: 'diag honesty:\n```\n' + tail.slice(-60000) + '\n```',
+            })
+
+  exeonmac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: 装工具
+        continue-on-error: true
+        run: brew install makensis innoextract
+      - name: 缓存 wine 运行时
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/runtime
+          key: wexe-wine-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 装 wine 运行时
+        continue-on-error: true
+        working-directory: exeonmac
+        run: python3 -m wepack runtime install
+      - name: 缓存 base 层
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/layers
+          key: wexe-base-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 构建 base 层
+        continue-on-error: true
+        working-directory: exeonmac
+        run: |
+          if [ -f "$HOME/Library/Application Support/wexe/layers/base/drive_c/windows/notepad.exe" ]; then
+            echo "base 层已在缓存中"
+          else
+            python3 -m wepack layers build base --timeout 600
+          fi
+      - name: 取证
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          log="$GITHUB_WORKSPACE/diag-log.txt"
+          (cd exeonmac && python3 -m unittest discover -s tests -v) > "$log" 2>&1
+          echo "RC=$?" >> "$log"
+          {
+            echo '=== FAIL/ERROR ==='
+            grep -n -B2 -A18 'FAIL:\|ERROR:' "$log" | head -300
+            echo '=== tail ==='
+            tail -15 "$log"
+          } > "$GITHUB_WORKSPACE/diag-tail.txt"
+          true
+      - name: comment
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs'); const path = require('path')
+            let tail = 'no log'
+            try { tail = fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, 'diag-tail.txt'), 'utf8') } catch (e) { tail = `读不到：${e.message}` }
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner, repo: context.repo.repo, commit_sha: context.sha,
+              body: 'diag exeonmac:\n```\n' + tail.slice(-60000) + '\n```',
+            })

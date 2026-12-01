@@ -58,7 +58,20 @@ async function makeApp(root) {
 }
 
 describe('verifyBundle 的平台分支', () => {
-  test('darwin：警告里说 plutil 已执行', async () => {
+  test('darwin：警告里说 plutil 已执行', async (t) => {
+    /*
+     * `platform: 'darwin'` 只决定「按 macOS 的规则去验」，不决定这台机器
+     * 上有没有 plutil。在 Windows 主机上跑这条，plutilLint 会如实报
+     * 「plutil 不可用」，警告里自然没有「校验已执行」——2026-12-01 的
+     * Windows CI 就是在这里红的（本机 macOS 上恒绿，所以一直没暴露）。
+     *
+     * 结论：这条断言的适用条件是「darwin 主机」，不是「platform 参数是
+     * darwin」。条件不满足就显式跳过，并把原因写出来。
+     */
+    if (process.platform !== 'darwin') {
+      t.skip('这条要在 macOS 主机上跑：非 darwin 主机上没有真的 plutil')
+      return
+    }
     const root = await mkdtemp(join(tmpdir(), 'w2m-plat-'))
     try {
       const appDir = await makeApp(root)

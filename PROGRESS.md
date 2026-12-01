@@ -24,6 +24,7 @@
 - `python3 -c "...MANIFEST.json..."` → 退出 0，输出 `complete= True modules= 6 head= 7a4d61d`
 - `shasum -a 256 -c artefacts/SHA256SUMS`（第一遍）→ 退出 1，六行 `FAILED open or read`：SUMS 里是裸文件名而从仓库根跑。改为 `artefacts/<file>` 前缀后退出 0
 - `.github/ISSUE_TEMPLATE/bug_report.yml` → Python 文本核对：`required: true` ×7，含 `命令原文`/`退出码`/`日志` 三节
+- 台账封存后重打 artefacts：`gitHead` 由 `7a4d61d` 更新为 `af7a8c7`、`workingTreeDirty` false（`dirtyScope` 注明封包自身不计入）；`shasum -a 256 -c artefacts/SHA256SUMS` 六行全 OK
 - `node --test tools/acceptance-ledger.test.mjs` → 退出 0，`ℹ pass 8 / fail 0`；`node tools/acceptance-ledger.mjs --seal --confirm` → `已封存 19 个文件`；`--verify` → 退出 0，`19 个文件与台账一致（其中 0 个已登记改动）`
 - `--seal` 不带 `--confirm` → 退出 2 且不写台账（测试 `--seal 不带 --confirm 退 2，且不写台账`）；改断言未登记 → 退出 1 并点名 `MODIFIED (未登记)`
 - 退码表（README.md:770 / README_EN.md:770）→ 9 行 × 4 列；`node contracts/doc-counts.mjs --check` 退出 0，`table-guard.test.mjs` 8 pass / 0 fail（第一遍 EN 表头仍 3 列，被守卫抓出 9 处，补表头后绿）

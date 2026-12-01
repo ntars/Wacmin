@@ -2428,8 +2428,8 @@ $INSTDIR/
 | apponwin | 96 项 | 约 0.5 秒 | |
 | console | 254 项 | 约 23 秒 | 含 8 项断行质量守卫 + 11 项键盘焦点守卫 |
 | ai | 132 项 | 约 9 秒 | |
-| contracts | 148 项 | 约 4 秒 | 含 15 项文档计数自检 + 32 项附录 C 守卫 + 2 项表作用域守卫 + 8 项表格结构守卫（逐块与表头比列数，见 15.29⑦）+ 20 项两版小节编号对称守卫（含中文数字顶章转换，见 15.32⑧）+ 7 项 `--actual` 实跑交叉核对（见 15.33） |
-| **合计** | **1506 项** | — | 见下文「全仓 0 跳过」|
+| contracts | 152 项 | 约 6 秒 | 含 15 项文档计数自检 + 32 项附录 C 守卫 + 2 项表作用域守卫 + 8 项表格结构守卫（逐块与表头比列数，见 15.29⑦）+ 20 项两版小节编号对称守卫（含中文数字顶章转换，见 15.32⑧）+ 7 项 `--actual` 实跑交叉核对（见 15.33）+ 4 项退出码矩阵测试（9 个码逐一对到真命令，见 15.36） |
+| **合计** | **1510 项** | — | 见下文「全仓 0 跳过」|
 
 **全仓 0 跳过。** 这不是一个漂亮的数字，是一条硬约束：`OK (skipped=N)` 与
 `# skipped N` 的退出码都是 0，跳过在报告里跟通过长得一样。实测过两次
@@ -5061,7 +5061,7 @@ node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
 
 `--actual` 从日志里读汇总行（Node 的 `# tests N` 与 `ℹ tests N`、Python 的 `Ran N tests in`），与表格比：相符就把数字打到 stdout 供 `check-no-skips` 当基线，不符退 1 并把两个数字与差值写到 stderr，读不出汇总行同样退 1 而不是退回 0 —— 0 会让「日志被截断」与「一项都没跑」长得一样。CI 的 mac2win 与 exeonmac 两个 job 已各加一步跑它，与本地是同一条命令。
 
-数字修正：mac2win 185 → **191**、合计 1490 → **1496**；本轮新增 7 项 `--actual` 守卫后 contracts 141 → **148**；win2mac 因诚实性改动新增 3 项（130 → **133**），合计 → **1506**。
+数字修正：mac2win 185 → **191**、合计 1490 → **1496**；本轮新增 7 项 `--actual` 守卫后 contracts 141 → **148**；win2mac 因诚实性改动新增 3 项（130 → **133**），合计 → **1510**（再加 4 项退出码矩阵测试，contracts 148 → **152**）。
 
 ### 15.34 变更评审（CR 2026-12-01）：五张补做卡与它们的实测数
 
@@ -5074,7 +5074,7 @@ node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
 | 段位 | **9** 个（1000/2000/3000/4000/5000/6000/7000/9000/9999） | `contracts/error-prefixes.json` 的 `segments` |
 | 前缀 | **4** 个（`M2W`/`EOM`/`AOW`/`W2M`）+ 2 个保留（`WAC`/`CNT`） | 同上 |
 | 报告方向实例 | **4** 个（schema `direction` 枚举）；本轮实际拿到 `--json` 报告的是 3 个（mac2win verify / win2mac verify / apponwin assess） | `contracts/run-report.schema.json` 与三次 `--json` 实跑 |
-| 测试总数 | **1506**（mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 148） | `node contracts/doc-counts.mjs --check` |
+| 测试总数 | **1510**（mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 152） | `node contracts/doc-counts.mjs --check` |
 | 验收项 | **28/28**（默认无产物 24 项 + 诚实性 4 项；`--skip-exeonmac-tests` 时 27/27） | `node contracts/acceptance.mjs --honesty` 末行 |
 
 五张卡的落点是同一件事：**`ok`（有没有查出问题）与 `complete`（是不是每一项都验过了）不是同一个维度**。mac2win 缺 7-Zip 时退 5 并写「5 项没有验证」，win2mac 在非 macOS 上装配 `.app` 时退 5 并写「1 项没有验证」，apponwin 在非 Windows 宿主的 `spike` 退 5 并写「未验证」—— 这三个 5 与「验了不通过」的 7 分开，报告里 `complete` 与 `unverified` 也分开。此前 `successReport` 恒返回 `complete: true, unverified: []`，等于替被测物宣布「全验过了」。
@@ -5094,6 +5094,74 @@ node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
 判定规则是「改可以，但要留理由」：被改的文件若在 [`ACCEPTANCE.log`](./ACCEPTANCE.log) 里有**封存之后**的日志行提到它，报 `MODIFIED (已登记)` 并退 0；没有任何日志行则报 `MODIFIED (未登记)` 并退 1。封存之前的日志行不算数——否则旧理由会变成永久白名单（这条有测试 `封存前的日志行不能当白名单`）。台账只覆盖判据，不覆盖产品代码；`--seal` 必须人工确认，因为误封等于把改坏的断言固化成基线。
 
 实测：19 个文件封存后 `--verify` 退 0（`19 个文件与台账一致`），工具自身 8 项测试全绿（`node --test tools/acceptance-ledger.test.mjs`）。
+
+### 15.36 退出码矩阵与「单方向可独立升级」实测（2026-12-01）
+
+手册 0.2 判据 1 要求「构造 9 种失败，逐个核对 `contracts/exit-codes.json`」。此前这些码散在 `acceptance` 的 `fail:*` 组、诚实性组和 `doc-counts` 里，没有任何一处能一眼看到「9 个码都真的被抛过」。新增 [`contracts/exit-matrix.mjs`](contracts/exit-matrix.mjs)，一行一个码：
+
+| 码 | 触发方式 | 类型 | 实测 |
+|---|---|---|---|
+| 0 | `mac2win --version` | live | `rc=0` |
+| 1 | `mac2win build <proj> --out /System/wacmin-nope` → `M2W_9999` | live | `rc=1` |
+| 2 | `mac2win build <不存在的路径>` → `M2W_1002` | live | `rc=2` |
+| 3 | 无 live 路径：四方向当前阶段功能均已接上 | contract | `wepack` 的 `PhaseNotImplemented → EOM_7001`，`ExitCode.NOT_IMPLEMENTED = 3` |
+| 4 | `wepack detect blob.bin` → `EOM_1005` | live | `rc=4` |
+| 5 | `apponwin spike`（非 Windows 宿主） | live | `rc=5` |
+| 6 | 无 live 路径：真实 4001 需要一次真编译失败 | contract | `M2W_4001 / M2W_4002 / M2W_5002` 三个常量与契约段位 `4001-5002` 对上 |
+| 7 | `mac2win verify fake.exe`（体积小于 NSIS 桩下限） | live | `rc=7` |
+| 130 | `mac2win build` 中途发 `SIGINT`（`--with-interrupt`） | live | `rc=130` |
+
+```bash
+node contracts/exit-matrix.mjs                   # 6 live + 2 contract + 130 跳过
+node contracts/exit-matrix.mjs --with-interrupt   # 7 live + 2 contract，全绿
+```
+
+`live` 与 `contract` 分开标，是因为「断言通过」和「真的跑到了」不是一回事——这正是 §0.2 判据 3 的那条教训。3 与 6 没有 live 路径的原因写在输出里，不写成「通过」。
+
+**判据 6（单方向独立升级）实测**：把 `win2mac/package.json` 的版本从 `0.2.0` 改成 `0.2.1`，其余不动，跑：
+
+| 命令 | 结果 |
+|---|---|
+| `node contracts/validate.mjs` | `✓ 契约自洽`，退出 0 |
+| `node contracts/doc-counts.mjs --check` | 四项 `✓`，退出 0 |
+| `node --test win2mac/test/` | 133/133 通过 |
+| `node --test mac2win/test apponwin/test` | 287/287 通过 |
+
+改完再改回 `0.2.0`（`git status` 干净）。四个方向之间没有版本耦合：文档不带版本号做断言，契约只锁错误码与退出码。
+
+**顺带记一条已知偏差**：码 1 的触发路径是 `--out` 指向不可写目录时 `EPERM` 被兜底成 `M2W_9999`。语义上这更像输入错误（2），不是内部错误（1）。本条按现状写进矩阵（`rc=1` 与契约一致），没有改代码——改它属于行为变更，需要单独一张卡与一次发布说明。
+
+### 15.37 手册 0.2 九条判据的当前取证状态
+
+| # | 判据 | 证据 | 状态 |
+|---|---|---|---|
+| 1 | 每条失败有稳定退出码与错误码 | `node contracts/exit-matrix.mjs --with-interrupt`：9 个码全部对上契约（7 live + 2 contract） | ✅ |
+| 2 | 缺外部依赖时说清缺什么、怎么装 | `honesty:mac2win-missing-7zip` / `win2mac-missing-plutil` / `apponwin-missing-wsl2`，均 `rc=5` 且输出安装指引 | ✅ |
+| 3 | `ok=true` 不许掩盖「没真验」 | `ok` 与 `complete` 两维正交；未验全退 5（§15.34） | ✅ |
+| 4 | 四方向同一语义同一个码 | `acceptance` 的 `fail:*` 组交叉比对；`exit-matrix` 的 3/4/5/7 分别由不同方向产出 | ✅ |
+| 5 | README 数字与实际一致 | `doc-counts --check` 四项绿（1510 项） | ✅ |
+| 6 | 四方向可独立升级 | 只改 `win2mac` 版本 → 契约、文档、win2mac 133、mac2win+apponwin 287 全绿 | ✅ |
+| 7 | 产物可校验（哈希、架构、文件清单） | `mac2win verify` 十项、`wepack build` 校验、`artefacts/SHA256SUMS` 六行 OK | ✅ |
+| 8 | 干净环境按 README 跑通 | 需新容器 + Windows 主机；本机 macOS 单机无法自证，按 0A.4 第 7 条转人工 | ⛔ 人工 |
+| 9 | 每个退出码在文档里有处置 | 退码表 9 行 × 4 列，含「遇到怎么办」 | ✅ |
+
+八条可自证，第八条按规则留给人工——这一条不写成「通过」。
+
+### 15.38 CI 为什么一直是红的（2026-12-01）
+
+推完台账与矩阵后回头看 CI，最近三个提交（`b9aff55` / `7a4d61d` / `89c496e`）全是 failure，8 个 job 里 5 个红。逐条追出来三个原因，都在 workflow 或环境，没有一条是「断言写虚了」：
+
+| # | 症状 | 根因 | 改法 |
+|---|---|---|---|
+| 1 | 契约自检 → 跑校验器自身的测试 | 这一步只跑 `validate.test.mjs`（52 项），却拿 12.1 里 contracts 的全量（当时 148、现在 152）当 `--min`。52 < 152 恒成立，从写下的那天起就是红的 | 跑 `contracts/*.test.mjs` 全套，基线与实跑对的是同一批用例 |
+| 2 | 同上（改完整套后的第二层） | Node 22 的 `--test` 不接受目录参数：`node --test contracts/` 会把目录当模块入口 require，直接 `MODULE_NOT_FOUND`（Node 24 才支持目录） | 显式给 glob `"contracts/*.test.mjs"` |
+| 3 | mac2win → 跑测试 | `test/flutter-e2e.test.mjs` 要一个真 PE32/i386 当 Flutter 主程序，取自 wine 运行时的 `clock.exe`；这个 job 只装了 makensis 与 sevenzip。断言 `pe !== null` 于是红 —— 不是测试虚，是环境缺件 | job 里加 setup-python + 缓存并安装 wexe wine 运行时（与 exeonmac job 同一份缓存键） |
+
+顺带修掉一个容易复发的写法：汇总行匹配从 `^# (tests|pass|fail|skipped)` 改成 `^[#ℹ] ...`。Node 20/22 打 `# tests 152`，Node 24+ 打 `ℹ tests 152`；只认一种，换 Node 版本后这里会静默变成空匹配，`awk` 拿不到 `$3`，守卫等于没写。
+
+本地用 Node 22.20.0 复现了第 1、2 条（改前 `# tests 1 / fail 1`，改后 `# tests 152 / pass 152`），第 3 条用干净 HOME + 全新 clone 复现：`# tests 191 / pass 190 / fail 1`，失败项正是 `Flutter 发布目录可构建 NSIS 与 zip`，`error: '需要 wine 自带真实 PE 作 Flutter 主程序'`。
+
+还有两个 job 仍红且未定位：`win2mac（Windows）` 与 `exeonmac（macOS arm64）`。前者在 darwin 上 133 项全绿，差异只可能来自 Windows 分支；后者在本机 552 项全绿，差异只可能来自 runner 的 Python/工具链版本。**没有 GitHub token，job 日志取不到**（`api.github.com/.../logs` 匿名 403），只能靠「改一版、看结论」逼近，因此这两条如实标成未定位，不写成已修。
 
 ## 十六、更新日志
 
@@ -5568,13 +5636,13 @@ git push -u origin main
 
 ---
 
-**最后更新**：2026-12-01 · 补做卡 CR 完成：12.1 计数接实跑（185 → 191）、缺工具路径真的退 5、验收命令台账落地（19 个判据文件封存）；新增 §15.33、§15.34 与 §15.35
+**最后更新**：2026-12-01 · 补做卡 CR 完成：12.1 计数接实跑（185 → 191，合计 1510）、缺工具路径真的退 5、验收命令台账封存 19 个判据文件、退出码矩阵把 9 个码逐一对到真命令；新增 §15.33–§15.37
 
 ---
 
 ## 相关文件
 
 - 进度：[`PROGRESS.md`](./PROGRESS.md)（含「补做任务卡（CR 2026-12-01）」一节）
-- 计数守卫为何守的是自洽而非正确：[§15.33](#1533-121-的计数守卫守的是自洽而不是正确185-与-191-差在哪2026-12-01-实测) · 本轮 CR 实测数：[§15.34](#1534-变更评审cr-2026-12-01五张补做卡与它们的实测数) · 验收命令台账：[§15.35](#1535-验收命令台账2026-12-01-落地)
+- 计数守卫为何守的是自洽而非正确：[§15.33](#1533-121-的计数守卫守的是自洽而不是正确185-与-191-差在哪2026-12-01-实测) · 本轮 CR 实测数：[§15.34](#1534-变更评审cr-2026-12-01五张补做卡与它们的实测数) · 验收命令台账：[§15.35](#1535-验收命令台账2026-12-01-落地) · 退出码矩阵与判据取证：[§15.36](#1536-退出码矩阵与单方向可独立升级实测2026-12-01) · CI 三次红的根因：[§15.38](#1538-ci-为什么一直是红的2026-12-01)
 - 许可：[`LICENSE`](./LICENSE) · 第三方组件与商标声明：[`THIRD-PARTY.md`](./THIRD-PARTY.md)
 - English version: [`README_EN.md`](./README_EN.md)

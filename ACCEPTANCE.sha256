@@ -1,6 +1,6 @@
 # Wacmin 验收命令台账 v1（手册 0A.6）
-# 封存时间: 2026-12-01T07:47:34Z
-# 文件数: 19
+# 封存时间: 2026-12-01T08:23:08Z
+# 文件数: 21
 # 校验: node tools/acceptance-ledger.mjs --verify
 7d9fdc560f806a62166a0a1536bbbd83d19cb0aeec5e8369742889b5f6ad1e70  contracts/acceptance.mjs
 f43bfb7769bc687cf8ff39b467c28f3efd2e5a5462eb0d736b5fd1ecd79118e3  contracts/appendix-guard.mjs
@@ -10,6 +10,8 @@ f43bfb7769bc687cf8ff39b467c28f3efd2e5a5462eb0d736b5fd1ecd79118e3  contracts/appe
 ec948f5472ba3ce5c862ad75ee97ec8b43a7150800aa86540b0a70a7e7fe1aff  contracts/error-prefixes.json
 797f1fb9c52d53458dfc871436570b42b17110283e379fbe398337a89201ccd4  contracts/exit-codes.json
 feb47d5a070959272b14c88d3da4151e2b6a9cc641af206fa75c1d9141d2d490  contracts/exit-codes.schema.json
+ca886abd5012c49c4985cbb226e352d771412f14d59695cef96cde7cc601dd96  contracts/exit-matrix.mjs
+7fc516165484808313e0a35ed9b02fc958f79bf3028c80c7c832af91b8793c3a  contracts/exit-matrix.test.mjs
 36e5bad0d9f24ae47d90495a2b5c891dcdeb2a74eb1a7c07eb0fed08e51b076d  contracts/run-report.schema.json
 afecf5dda06810b03e34ef08a04b1b6804d871a4a9a7ab343c60671fa023ff12  contracts/section-guard.mjs
 0ee9f0a8b3efddd57c45738b9fadc6b3b52450282f344cf7a6cd121aa4aff633  contracts/section-guard.test.mjs

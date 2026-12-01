@@ -2433,8 +2433,8 @@ Performance in each direction is determined by its foundation; this project only
 | apponwin | 96 | about 0.5 seconds | |
 | console | 254 | about 23 seconds | Includes 8 line-break quality guards + 11 keyboard-focus guards |
 | ai | 132 | about 9 seconds | |
-| contracts | 148 | about 4 seconds | Includes documentation-count, Appendix C guard, table-scope guard, 8 table-structure guards (cell count per block against the header, see 15.29⑦) and 20 section-number symmetry guards (including Chinese-numeral top-level chapters, see 15.32⑧) plus 7 `--actual` cross-checks (see 15.33) |
-| **Total** | **1506** | — | See "0 skipped repository-wide" below |
+| contracts | 152 | about 6 seconds | Includes documentation-count, Appendix C guard, table-scope guard, 8 table-structure guards (cell count per block against the header, see 15.29⑦) and 20 section-number symmetry guards (including Chinese-numeral top-level chapters, see 15.32⑧) plus 7 `--actual` cross-checks (see 15.33) and 4 exit-code matrix tests (nine codes each bound to a real command, see 15.36) |
+| **Total** | **1510** | — | See "0 skipped repository-wide" below |
 
 **Zero skips repository-wide.** This is not a nice-looking number but a hard constraint: both `OK (skipped=N)` and `# skipped N` exit with status 0, so a skipped test looks exactly like a passing one in the report. Two cases of "CI green while the guard was off duty" were measured:
 
@@ -5042,7 +5042,7 @@ node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
 
 `--actual` reads the summary line from the log (Node's `# tests N` and `ℹ tests N`, Python's `Ran N tests in`) and compares it with the table: on a match it prints the number to stdout as the `check-no-skips` baseline; on a mismatch it exits 1 with both numbers and the difference on stderr; and when no summary line can be read it also exits 1 rather than falling back to 0 — a 0 would make "the log was truncated" look exactly like "nothing ran". The mac2win and exeonmac CI jobs each run it as an extra step, the same command as local.
 
-Numbers corrected: mac2win 185 → **191**, total 1490 → **1496**; after this round's 7 new `--actual` guards, contracts 141 → **148**; win2mac gained 3 tests from the honesty change (130 → **133**), so the total → **1506**.
+Numbers corrected: mac2win 185 → **191**, total 1490 → **1496**; after this round's 7 new `--actual` guards, contracts 141 → **148**; win2mac gained 3 tests from the honesty change (130 → **133**), so the total → **1510** (plus 4 exit-code matrix tests, contracts 148 → **152**).
 
 ### 15.34 Change review (CR 2026-12-01): five backfill cards and their measured numbers
 
@@ -5055,7 +5055,7 @@ This round added no features: it turned three paths that claimed "verified" into
 | Segments | **9** (1000/2000/3000/4000/5000/6000/7000/9000/9999) | `segments` in `contracts/error-prefixes.json` |
 | Prefixes | **4** (`M2W`/`EOM`/`AOW`/`W2M`) + 2 reserved (`WAC`/`CNT`) | same file |
 | Report direction instances | **4** (schema `direction` enum); **3** produced a real `--json` report this round (mac2win verify / win2mac verify / apponwin assess) | `contracts/run-report.schema.json` plus three live runs |
-| Total tests | **1506** (mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 148) | `node contracts/doc-counts.mjs --check` |
+| Total tests | **1510** (mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 152) | `node contracts/doc-counts.mjs --check` |
 | Acceptance items | **28/28** (24 default without artefacts + 4 honesty items; `27/27` with `--skip-exeonmac-tests`) | final line of `node contracts/acceptance.mjs --honesty` |
 
 All five cards land on one distinction: **`ok` (did the check find a problem) is not `complete` (was every item actually checked)**. mac2win without 7-Zip exits 5 and states "5 items not verified"; win2mac assembling a `.app` off macOS exits 5 and states "1 item not verified"; `apponwin spike` on a non-Windows host exits 5 and reports "unverified". Those 5s are kept apart from the 7 that means "checked and failed", and `complete` / `unverified` are kept apart in the report. `successReport` used to return `complete: true, unverified: []` unconditionally, which is the tool announcing on the artefact's behalf that everything was checked.
@@ -5075,6 +5075,74 @@ Guard scripts get edited too. So that "the test went red, edit the assertion" le
 The rule is "change it, but say why": a modified file reports `MODIFIED (已登记 / logged)` and exits 0 when `ACCEPTANCE.log` has a line mentioning it **after** the last seal; with no such line it reports `MODIFIED (未登记)` and exits 1. Log lines written before the seal do not count — otherwise an old reason becomes a permanent whitelist (covered by the test `封存前的日志行不能当白名单`). The ledger covers judgement files only, never product code; `--seal` is manual because a mistaken seal freezes a broken assertion as the baseline.
 
 Measured: after sealing 19 files, `--verify` exits 0 (`19 个文件与台账一致`), and the tool's own 8 tests pass (`node --test tools/acceptance-ledger.test.mjs`).
+
+### 15.36 Exit-code matrix and the "each direction upgrades alone" test (2026-12-01)
+
+Criterion 1 of the manual's §0.2 asks for "nine constructed failures, each checked against `contracts/exit-codes.json`". Those codes used to be scattered across `acceptance`'s `fail:*` group, the honesty group and `doc-counts`, so nowhere could you see at a glance that all nine had actually been thrown. New [`contracts/exit-matrix.mjs`](contracts/exit-matrix.mjs), one line per code:
+
+| Code | How it is triggered | Kind | Measured |
+|---|---|---|---|
+| 0 | `mac2win --version` | live | `rc=0` |
+| 1 | `mac2win build <proj> --out /System/wacmin-nope` → `M2W_9999` | live | `rc=1` |
+| 2 | `mac2win build <missing path>` → `M2W_1002` | live | `rc=2` |
+| 3 | no live path: every capability of the four directions is wired today | contract | `wepack`'s `PhaseNotImplemented → EOM_7001`, `ExitCode.NOT_IMPLEMENTED = 3` |
+| 4 | `wepack detect blob.bin` → `EOM_1005` | live | `rc=4` |
+| 5 | `apponwin spike` (non-Windows host) | live | `rc=5` |
+| 6 | no live path: a real 4001 needs one real compile failure | contract | `M2W_4001 / M2W_4002 / M2W_5002` line up with the contract range `4001-5002` |
+| 7 | `mac2win verify fake.exe` (below the NSIS stub minimum) | live | `rc=7` |
+| 130 | `SIGINT` during `mac2win build` (`--with-interrupt`) | live | `rc=130` |
+
+```bash
+node contracts/exit-matrix.mjs                   # 6 live + 2 contract, 130 skipped
+node contracts/exit-matrix.mjs --with-interrupt   # 7 live + 2 contract, all green
+```
+
+`live` and `contract` are labelled separately because "the assertion passed" and "the code was really reached" are not the same thing — the lesson behind §0.2 criterion 3. Why 3 and 6 have no live path is printed, never written as "passed".
+
+**Criterion 6 (independent upgrade) measured**: set `win2mac/package.json` from `0.2.0` to `0.2.1` and change nothing else:
+
+| Command | Result |
+|---|---|
+| `node contracts/validate.mjs` | `✓ 契约自洽`, exit 0 |
+| `node contracts/doc-counts.mjs --check` | four `✓`, exit 0 |
+| `node --test win2mac/test/` | 133/133 pass |
+| `node --test mac2win/test apponwin/test` | 287/287 pass |
+
+Then reverted to `0.2.0` (`git status` clean). No version coupling between directions: docs assert no version numbers, and the contract pins only error codes and exit codes.
+
+**One known deviation, recorded**: the trigger for code 1 is `--out` pointing at an unwritable directory, where `EPERM` falls through to `M2W_9999`. Semantically that is an input error (2), not an internal one (1). The matrix records the current behaviour (`rc=1`, consistent with the contract); the code is untouched, because changing it is a behaviour change that needs its own card and release note.
+
+### 15.37 Where the manual's nine §0.2 criteria stand
+
+| # | Criterion | Evidence | Status |
+|---|---|---|---|
+| 1 | Every failure has a stable exit code and error code | `node contracts/exit-matrix.mjs --with-interrupt`: nine codes all match the contract (7 live + 2 contract) | ✅ |
+| 2 | A missing dependency says what is missing and how to install it | `honesty:mac2win-missing-7zip` / `win2mac-missing-plutil` / `apponwin-missing-wsl2`, each `rc=5` with install guidance | ✅ |
+| 3 | `ok=true` never hides "not really checked" | `ok` and `complete` are orthogonal; incomplete verification exits 5 (§15.34) | ✅ |
+| 4 | One semantic, one code across four directions | `acceptance`'s `fail:*` cross-check; in `exit-matrix`, codes 3/4/5/7 each come from a different direction | ✅ |
+| 5 | README numbers match reality | `doc-counts --check` four green (1510 tests) | ✅ |
+| 6 | Each direction upgrades alone | version-only change to `win2mac` → contract, docs, win2mac 133, mac2win+apponwin 287 all green | ✅ |
+| 7 | Artefacts are verifiable (hash, arch, file list) | ten `mac2win verify` checks, `wepack build` checks, `artefacts/SHA256SUMS` six OK | ✅ |
+| 8 | Runs in a clean environment per README | needs a fresh container plus a Windows host; a single macOS machine cannot self-certify, so per 0A.4 rule 7 it goes to a human | ⛔ human |
+| 9 | Every exit code has a remedy in the docs | code table, 9 rows × 4 columns including "what to do" | ✅ |
+
+Eight are self-provable; the eighth item is left to a human by the rules — and is not written as "passed".
+
+### 15.38 Why CI has been red (2026-12-01)
+
+After landing the ledger and the matrix, CI itself got a look: the last three commits (`b9aff55` / `7a4d61d` / `89c496e`) are all failures, 5 of 8 jobs red. Three causes, all in the workflow or the environment — none of them an assertion that was never real:
+
+| # | Symptom | Root cause | Fix |
+|---|---|---|---|
+| 1 | Contracts → validator's own tests | That step ran only `validate.test.mjs` (52 tests) but took contracts' full count from 12.1 (148 then, 152 now) as `--min`. 52 < 152 always, so it was red from the day it was written | run the whole `contracts/*.test.mjs` suite, so baseline and run cover the same set |
+| 2 | Same step, second layer | Node 22's `--test` does not accept a directory: `node --test contracts/` requires the directory as a module entry and dies with `MODULE_NOT_FOUND` (directory support is Node 24) | pass the glob `"contracts/*.test.mjs"` explicitly |
+| 3 | mac2win → run tests | `test/flutter-e2e.test.mjs` needs a real PE32/i386 as the Flutter entry point, taken from the wine runtime's `clock.exe`; this job installed only makensis and sevenzip, so `assert.ok(pe !== null)` went red — not a fake assertion, a missing piece of the environment | add setup-python plus the cached wexe wine runtime (same cache key as the exeonmac job) |
+
+Also hardened a fragile pattern: the summary match went from `^# (tests|pass|fail|skipped)` to `^[#ℹ] ...`. Node 20/22 print `# tests 152`; Node 24+ print `ℹ tests 152`. Matching only one form silently turns into an empty match after a Node bump, `awk` gets no `$3`, and the guard stops guarding.
+
+Reproduced 1 and 2 locally on Node 22.20.0 (before: `# tests 1 / fail 1`; after: `# tests 152 / pass 152`), and 3 with a clean HOME plus a fresh clone: `# tests 191 / pass 190 / fail 1`, the failure being `Flutter 发布目录可构建 NSIS 与 zip` with `error: '需要 wine 自带真实 PE 作 Flutter 主程序'`.
+
+Two jobs are still red and undiagnosed: `win2mac（Windows）` and `exeonmac（macOS arm64）`. The former is 133/133 green on darwin, so the difference can only be the Windows branches; the latter is 552/552 green on this machine, so the difference can only be the runner's Python or toolchain. **Without a GitHub token the job logs are unreachable** (`api.github.com/.../logs` returns 403 anonymously), so diagnosis is push-and-observe. Both are recorded as undiagnosed, not as fixed.
 
 ## 16. Changelog
 
@@ -5550,13 +5618,13 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 
 ---
 
-**Last updated**: 2026-12-01 · backfill CR complete: 12.1 counts are now bound to live test output (185 → 191), missing-tool paths exit 5 for real, and an acceptance-command ledger seals 19 judgement files; §15.33, §15.34 and §15.35 record it
+**Last updated**: 2026-12-01 · backfill CR complete: 12.1 counts bound to live test output (185 → 191, total 1510), missing-tool paths exit 5 for real, a ledger seals 19 judgement files, and an exit-code matrix binds all nine codes to real commands; §15.33–§15.37 record it
 
 ---
 
 ## Related Files
 
 - Progress: [`PROGRESS.md`](./PROGRESS.md) (see the "Backfill cards (CR 2026-12-01)" section)
-- Why the count guard enforced self-consistency rather than correctness: [§15.33](#1533-the-count-guard-in-121-enforced-self-consistency-not-correctness-where-185-and-191-differ-measured-2026-12-01) · This round's CR numbers: [§15.34](#1534-change-review-cr-2026-12-01-five-backfill-cards-and-their-measured-numbers) · Acceptance-command ledger: [§15.35](#1535-acceptance-command-ledger-landed-2026-12-01)
+- Why the count guard enforced self-consistency rather than correctness: [§15.33](#1533-the-count-guard-in-121-enforced-self-consistency-not-correctness-where-185-and-191-differ-measured-2026-12-01) · This round's CR numbers: [§15.34](#1534-change-review-cr-2026-12-01-five-backfill-cards-and-their-measured-numbers) · Acceptance-command ledger: [§15.35](#1535-acceptance-command-ledger-landed-2026-12-01) · Exit-code matrix and criterion evidence: [§15.36](#1536-exit-code-matrix-and-the-each-direction-upgrades-alone-test-2026-12-01) · Why CI was red: [§15.38](#1538-why-ci-has-been-red-2026-12-01)
 - Licensing: [`LICENSE`](./LICENSE) · Third-party components and trademark notice: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
 - Chinese version: [`README.md`](./README.md)

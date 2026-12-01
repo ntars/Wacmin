@@ -2423,13 +2423,13 @@ $INSTDIR/
 | 子项目 | 测试数 | 耗时 | 备注 |
 |---|---|---|---|
 | mac2win | 191 项 | 约 23 秒 | 含 12 项 PE 截断判据守卫（节区表声明长度 / 可选头字段跨度 / 节区表越界 / 仅差 1 字节边界 / `gui:false` 路径 / 4 KiB 窗口扩读 / e_lfanew 真非法与真截断分开，见 15.32）、框架默认构建命令覆盖守卫与 Flutter 产物端到端闭环 |
-| exeonmac | 552 项 | 约 5 分 2 秒 | 含现场编译 NSIS / Inno 样本、3 项真实 wine 安装、2 项真实层构建与 2 项对真实层跑匹配、3 项导入期副作用守卫（静态全仓 + 动态哨兵 + 扫描范围）、2 项启动窗口内信号（SIGTERM / SIGINT，假 wine 撑开窗口）、10 项字体替换格式/根键/判据守卫（含 2 项扫真实二进制的两条字体路径）、6 项重启拦截一次性戳守卫 + 1 项真实 wine 落盘验证、7 项注册表写入点清单独守（清单=实际 / 幽灵条目 / 戳机制在场 / 禁 reg add / 扫描器有判别力 / 注释不算命中 / 占位表不导入）、21 项 DirectWrite 探针守卫（槽位自检 / 宏化 / 字形覆盖 / 像素栅格化 / 三档渲染模式 / 落盘判据纯函数 / 四组真实 wine 对照，含 1 组拉丁别名负向对照）、9 项「截断 ≠ 格式不对」文案守卫（PE 短于 DOS 头 / PE 裁在 COFF 头前 / e_lfanew 真非法 / CFB 短于 512 / CFB magic 真错 / detect 证据链不自相矛盾 / 真非 PE 仍报非 PE，见 15.30）、18 项「文件不全 ≠ 没有这个资源」守卫（`pe.truncated()` 判据 5 项 / `resources()` 空表三分类 5 项 / 图标层 ICO 目录与 payload 截断 8 项，见 15.31） |
+| exeonmac | 554 项 | 约 5 分 2 秒 | 含现场编译 NSIS / Inno 样本、3 项真实 wine 安装、2 项真实层构建与 2 项对真实层跑匹配、3 项导入期副作用守卫（静态全仓 + 动态哨兵 + 扫描范围）、2 项启动窗口内信号（SIGTERM / SIGINT，假 wine 撑开窗口）、10 项字体替换格式/根键/判据守卫（含 2 项扫真实二进制的两条字体路径）、6 项重启拦截一次性戳守卫 + 1 项真实 wine 落盘验证、7 项注册表写入点清单独守（清单=实际 / 幽灵条目 / 戳机制在场 / 禁 reg add / 扫描器有判别力 / 注释不算命中 / 占位表不导入）、21 项 DirectWrite 探针守卫（槽位自检 / 宏化 / 字形覆盖 / 像素栅格化 / 三档渲染模式 / 落盘判据纯函数 / 四组真实 wine 对照，含 1 组拉丁别名负向对照）、9 项「截断 ≠ 格式不对」文案守卫（PE 短于 DOS 头 / PE 裁在 COFF 头前 / e_lfanew 真非法 / CFB 短于 512 / CFB magic 真错 / detect 证据链不自相矛盾 / 真非 PE 仍报非 PE，见 15.30）、18 项「文件不全 ≠ 没有这个资源」守卫（`pe.truncated()` 判据 5 项 / `resources()` 空表三分类 5 项 / 图标层 ICO 目录与 payload 截断 8 项，见 15.31） |
 | win2mac | 133 项 | 约 2 秒 | |
 | apponwin | 96 项 | 约 0.5 秒 | |
 | console | 254 项 | 约 23 秒 | 含 8 项断行质量守卫 + 11 项键盘焦点守卫 |
 | ai | 132 项 | 约 9 秒 | |
 | contracts | 152 项 | 约 6 秒 | 含 15 项文档计数自检 + 32 项附录 C 守卫 + 2 项表作用域守卫 + 8 项表格结构守卫（逐块与表头比列数，见 15.29⑦）+ 20 项两版小节编号对称守卫（含中文数字顶章转换，见 15.32⑧）+ 7 项 `--actual` 实跑交叉核对（见 15.33）+ 4 项退出码矩阵测试（9 个码逐一对到真命令，见 15.36） |
-| **合计** | **1510 项** | — | 见下文「全仓 0 跳过」|
+| **合计** | **1512 项** | — | 见下文「全仓 0 跳过」|
 
 **全仓 0 跳过。** 这不是一个漂亮的数字，是一条硬约束：`OK (skipped=N)` 与
 `# skipped N` 的退出码都是 0，跳过在报告里跟通过长得一样。实测过两次
@@ -5074,7 +5074,7 @@ node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
 | 段位 | **9** 个（1000/2000/3000/4000/5000/6000/7000/9000/9999） | `contracts/error-prefixes.json` 的 `segments` |
 | 前缀 | **4** 个（`M2W`/`EOM`/`AOW`/`W2M`）+ 2 个保留（`WAC`/`CNT`） | 同上 |
 | 报告方向实例 | **4** 个（schema `direction` 枚举）；本轮实际拿到 `--json` 报告的是 3 个（mac2win verify / win2mac verify / apponwin assess） | `contracts/run-report.schema.json` 与三次 `--json` 实跑 |
-| 测试总数 | **1510**（mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 152） | `node contracts/doc-counts.mjs --check` |
+| 测试总数 | **1512**（mac2win 191 / exeonmac 554 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 152） | `node contracts/doc-counts.mjs --check` |
 | 验收项 | **28/28**（默认无产物 24 项 + 诚实性 4 项；`--skip-exeonmac-tests` 时 27/27） | `node contracts/acceptance.mjs --honesty` 末行 |
 
 五张卡的落点是同一件事：**`ok`（有没有查出问题）与 `complete`（是不是每一项都验过了）不是同一个维度**。mac2win 缺 7-Zip 时退 5 并写「5 项没有验证」，win2mac 在非 macOS 上装配 `.app` 时退 5 并写「1 项没有验证」，apponwin 在非 Windows 宿主的 `spike` 退 5 并写「未验证」—— 这三个 5 与「验了不通过」的 7 分开，报告里 `complete` 与 `unverified` 也分开。此前 `successReport` 恒返回 `complete: true, unverified: []`，等于替被测物宣布「全验过了」。
@@ -5139,7 +5139,7 @@ node contracts/exit-matrix.mjs --with-interrupt   # 7 live + 2 contract，全绿
 | 2 | 缺外部依赖时说清缺什么、怎么装 | `honesty:mac2win-missing-7zip` / `win2mac-missing-plutil` / `apponwin-missing-wsl2`，均 `rc=5` 且输出安装指引 | ✅ |
 | 3 | `ok=true` 不许掩盖「没真验」 | `ok` 与 `complete` 两维正交；未验全退 5（§15.34） | ✅ |
 | 4 | 四方向同一语义同一个码 | `acceptance` 的 `fail:*` 组交叉比对；`exit-matrix` 的 3/4/5/7 分别由不同方向产出 | ✅ |
-| 5 | README 数字与实际一致 | `doc-counts --check` 四项绿（1510 项） | ✅ |
+| 5 | README 数字与实际一致 | `doc-counts --check` 四项绿（1512 项） | ✅ |
 | 6 | 四方向可独立升级 | 只改 `win2mac` 版本 → 契约、文档、win2mac 133、mac2win+apponwin 287 全绿 | ✅ |
 | 7 | 产物可校验（哈希、架构、文件清单） | `mac2win verify` 十项、`wepack build` 校验、`artefacts/SHA256SUMS` 六行 OK | ✅ |
 | 8 | 干净环境按 README 跑通 | 需新容器 + Windows 主机；本机 macOS 单机无法自证，按 0A.4 第 7 条转人工 | ⛔ 人工 |
@@ -5161,7 +5161,14 @@ node contracts/exit-matrix.mjs --with-interrupt   # 7 live + 2 contract，全绿
 
 本地用 Node 22.20.0 复现了第 1、2 条（改前 `# tests 1 / fail 1`，改后 `# tests 152 / pass 152`），第 3 条用干净 HOME + 全新 clone 复现：`# tests 191 / pass 190 / fail 1`，失败项正是 `Flutter 发布目录可构建 NSIS 与 zip`，`error: '需要 wine 自带真实 PE 作 Flutter 主程序'`。
 
-还有两个 job 仍红且未定位：`win2mac（Windows）` 与 `exeonmac（macOS arm64）`。前者在 darwin 上 133 项全绿，差异只可能来自 Windows 分支；后者在本机 552 项全绿，差异只可能来自 runner 的 Python/工具链版本。**没有 GitHub token，job 日志取不到**（`api.github.com/.../logs` 匿名 403），只能靠「改一版、看结论」逼近，因此这两条如实标成未定位，不写成已修。
+另外两个 job 的红也是真问题，只是要看到日志才知道：
+
+| job | 失败项 | 根因 | 改法 |
+|---|---|---|---|
+| win2mac（Windows） | `darwin：警告里说 plutil 已执行` | `platform: 'darwin'` 只切规则，不提供工具。Windows 主机上没有真 plutil，`plutilLint` 如实报「不可用」，警告里自然没有「校验已执行」——本机 macOS 恒绿，所以这个洞一直没暴露 | 适用条件改成「darwin 主机」，否则显式 skip 并写明原因 |
+| exeonmac（macOS arm64） | `test_cleanup_success_does_not_log_noise` 等 2 项，`MissingDependency: 未找到 wine` | 上游 2026-10 把 wine 资产名从 `-osx64` 改成 `-macos-x64` 并删掉旧资产，硬编码旧名的下载在干净机器上 404（`RC_runtime=5`）；本机有 `runtime/cache` 缓存，所以一直正常 | 默认 URL 换新名，另保留旧名作第二候选，404 时自动换下一个（`runtime.candidate_urls()`），并加 2 项测试锁住命名 |
+
+这两个 job 的日志同样取不到（匿名 403）。最后用一份**临时** `diag.yml` 把失败日志尾巴贴成提交评论（`github-script` + `contents: write`），读完之后立刻删除——它只存在于中间三个提交里，不进最终树。这条做法本身也记在这里，因为下次再遇到「CI 红在只有 runner 才有的环境」，这是不用 token 也能取证的最短路径。
 
 ## 十六、更新日志
 
@@ -5624,7 +5631,7 @@ git push -u origin main
 | 2 | 四方向入口健康 | `node console/bin/wacmin-console.mjs doctor` | 四方向均 `ok: true` |
 | 3 | ExeOnMac 依赖齐全 | `cd exeonmac && python3 tests/check_deps.py` | 退出码 0，输出「依赖齐全」 |
 | 3b | 一键执行本章 | `node contracts/acceptance.mjs`；实测产物留在仓库根的 `.acceptance/` 时加 `--artifacts`；`--honesty` 加跑四方向的缺工具路径 | 所有项 `PASS`，末行 `24/24 passed`（默认，无产物时相应项自动跳过）/ `27/27 passed`（有产物）/ `28/28 passed`（`--honesty` 全量；加 `--skip-exeonmac-tests` 时 27/27） |
-| 4 | 全量自动化测试 | 第 18.2 节的七条测试命令 | 全部退出码 0；`fail=0` 且 `skipped=0`；ExeOnMac 为 `Ran 552 tests / OK` |
+| 4 | 全量自动化测试 | 第 18.2 节的七条测试命令 | 全部退出码 0；`fail=0` 且 `skipped=0`；ExeOnMac 为 `Ran 554 tests / OK` |
 | 5 | Mac2Win 发布产物 | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | 产出 `e2e-1.0.0-x86-setup.exe`（约 20 MB），报告合规 |
 | 6 | Mac2Win 产物复核 | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | 校验通过（退出码 0）。构建内嵌校验报告 **11 项**全绿，含载荷哈希逐文件比对；独立 `verify` 无构建清单可比对哈希，实为 **10 项** —— 见 15.6 |
 | 7 | ExeOnMac 发布产物 | `cd exeonmac && python3 -m wepack build <安装包> --out /tmp/apps` | 退出码 0，输出「校验」十项全 `[OK]`，`Info.plist` 合法 |

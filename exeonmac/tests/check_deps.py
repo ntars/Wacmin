@@ -47,6 +47,8 @@ REQUIRED = {
     "swiftc": "编译 launcher（Xcode CLT 自带）",
     "wine": "真实安装与启动的集成测试",
     "base_layer": "真实安装测试的 prefix 底座",
+    "dotnet_layer": ".NET 程序导入匹配（mscorlib → dotnet 层）",
+    "dwrite_probe": "DirectWrite 字体替换探针的 5 项运行时断言",
 }
 
 
@@ -94,6 +96,35 @@ def main() -> int:
     else:
         problems.append(("base 层", f"未构建，缺 {notepad}"
                                     f"（用途：{REQUIRED['base_layer']}）"))
+
+    # ---- dotnet 层：.NET 导入匹配测试要真读这个目录 ----
+    #
+    # 缺它时 `test_dotnet_import_selects_dotnet_layer_and_drops_mscorlib`
+    # 会 `skipTest('本机没有 dotnet 层')` —— 跳过在报告里是绿的，而这条
+    # 测的正是「mscorlib 不再被报成 unsolved」这个曾经的真缺陷。
+    # 建层只要 `layers build dotnet`（用 wine-mono 的 MSI 装进干净 prefix），
+    # 不是「装不了所以跳过」的东西。
+    dotnet_fw = (paths.layers_root() / "dotnet" / "drive_c" / "windows"
+                 / "Microsoft.NET" / "Framework")
+    if any(dotnet_fw.glob("*/mscorlib.dll")):
+        print(f"  [OK]   {'dotnet 层':<11} {dotnet_fw.parent.parent.parent}")
+    else:
+        problems.append(("dotnet 层",
+                         f"未构建，缺 {dotnet_fw}/*/mscorlib.dll"
+                         f"（用途：{REQUIRED['dotnet_layer']}）"))
+
+    # ---- DirectWrite 探针：5 项运行时断言的前提 ----
+    #
+    # 没编译时 TestDirectWriteRuntime.setUpClass 整类跳过，那 5 项在 CI 上
+    # 从来没跑过。build.sh 只用 clang-cl / lld-link 两个可执行文件，缺就
+    # 在这里红，让人去跑它，而不是让报告带着 skipped 变绿。
+    probe = _ROOT / "tools" / "dwrite-probe" / "build" / "probe.exe"
+    if probe.is_file():
+        print(f"  [OK]   {'dwrite 探针':<10} {probe}")
+    else:
+        problems.append(("dwrite 探针",
+                         f"{probe} 不存在（用途：{REQUIRED['dwrite_probe']}；"
+                         f"跑 tools/dwrite-probe/build.sh）"))
 
     if problems:
         print("\n依赖不全：", file=sys.stderr)

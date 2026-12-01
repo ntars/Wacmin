@@ -267,12 +267,17 @@ def parse_probe(stdout: str) -> dict:
 
     解析失败返回 `{"ok": False}` —— 让调用方能区分「探针没说话」与「查不到」。
     """
-    out: dict = {"ok": False, "familyCount": None, "families": {}}
+    out: dict = {"ok": False, "familyCount": None, "families": {},
+                 "cjkTargetName": ""}
     current = None
     for line in stdout.splitlines():
         line = line.rstrip()
         if line.startswith("familyCount="):
             out["familyCount"] = int(line.split("=", 1)[1])
+        elif line.startswith("cjk-target-name="):
+            # 探针实测挑出的「有中文字形」的目标字体名（见 probe.c 的
+            # report_cjk_target）。空串表示集合里没有任何中文字模。
+            out["cjkTargetName"] = line.split("=", 1)[1].strip()
         elif line.startswith("FindFamilyName["):
             name = line[len("FindFamilyName["):line.index("]")]
             current = name

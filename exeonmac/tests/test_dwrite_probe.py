@@ -397,6 +397,21 @@ class TestDirectWriteRuntime(unittest.TestCase):
     而不是第 13 轮留在文档里的一句话。
     """
 
+    #: 别名目标字体由**探针实测**挑出（`probe.c` 的 `report_cjk_target`），
+    #: 不在这边写死名字。
+    #:
+    #: ## 为什么不能让测试写死 PingFang SC
+    #:
+    #: macOS 上苹方是 `AssetsV2/com_apple_MobileAsset_Font8/.../PingFang.ttc`
+    #: 这种**按需下载资源**，不是 `/System/Library/Fonts/` 里的系统字体。GitHub
+    #: 的 macos runner 没有这份资源：硬编码它，这组用例就变成「本机装过那份资源」
+    #: 的指纹 —— 在 CI 上红，读起来像产品坏了，其实是环境差异。
+    #:
+    #: 判据本身不依赖目标字体叫什么：要证明的是「HKCU 的 Replacements 让别名
+    #: 解析到某个真实字模，且像素逐点一致」。只要目标是一张「名字查得到 +
+    #: U+4E2D 有字形」的真字模，判据就成立。所以由探针在字体集合里挑第一个满足
+    #: 条件的家族、把名字打出来，两边用同一张字模。
+
     @classmethod
     def setUpClass(cls) -> None:
         if not fixtures.wine_ready():
@@ -405,14 +420,30 @@ class TestDirectWriteRuntime(unittest.TestCase):
             raise unittest.SkipTest("base 层未构建")
         if not (PROBE_DIR / "build" / "probe.exe").is_file():
             raise unittest.SkipTest("探针未编译（跑 tools/dwrite-probe/build.sh）")
+        cls.baseline = load_runner().run_group("N", None, keep_prefix=False)
+        base = cls.baseline
+        if not base.get("ok"):
+            raise AssertionError("探针没跑起来：" + str(base.get("raw"))[:400])
+        name = (base.get("cjkTargetName") or "").strip()
+        family = (base.get("families") or {}).get("cjk-target") or {}
+        glyphs = family.get("glyphs") or {}
+        if not name or not family.get("exists") or glyphs.get("U+4E2D") != "present":
+            raise AssertionError(
+                "base 层里没有可用的中文目标字体 —— 别名对照实验需要一张"
+                "「名字查得到且 U+4E2D 有字形」的字模。探针实测："
+                f"cjk-target-name={name!r}, exists={family.get('exists')}, "
+                f"U+4E2D={glyphs.get('U+4E2D')}；集合共 "
+                f"{base.get('familyCount')} 个家族。"
+                "先在 base 层里放一张中文字体（fonts-cn 层）再跑。")
+        cls.target_key, cls.target_name = "cjk-target", name
         cls.tmp = Path(tempfile.mkdtemp(prefix="dwprobe-test-"))
         cls.reg_replacements = _write_reg(cls.tmp / "only-replacements.reg", [(
             r"HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements",
-            [("Microsoft YaHei", "PingFang SC")],
+            [("Microsoft YaHei", cls.target_name)],
         )])
         cls.reg_substitutes = _write_reg(cls.tmp / "only-substitutes.reg", [(
             r"HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes",
-            [("Microsoft YaHei", "PingFang SC")],
+            [("Microsoft YaHei", cls.target_name)],
         )])
 
     @classmethod
@@ -425,26 +456,31 @@ class TestDirectWriteRuntime(unittest.TestCase):
     _baseline_family_count: int | None = None
 
     def _baseline_count(self) -> int:
-        """当前宿主上的空前缀家族数；只跑一次，后续用例复用。"""
-        if type(self)._baseline_family_count is None:
-            result = self._run("N", None)
-            self.assertTrue(result["ok"], f"探针没给出结论：{result.get('raw')}")
-            type(self)._baseline_family_count = result["familyCount"]
-        return type(self)._baseline_family_count
+        """当前宿主上的空前缀家族数；setUpClass 已跑过，这里只取结果。"""
+        base = type(self).baseline
+        self.assertTrue(base["ok"], f"探针没给出结论：{base.get('raw')}")
+        return base["familyCount"]
 
     def test_baseline_does_not_know_the_name(self) -> None:
-        """什么都不写：DirectWrite 的集合里没有「微软雅黑」，`PingFang SC` 在。
+        """什么都不写：DirectWrite 的集合里没有「微软雅黑」，目标字体在。
 
         后半句同样重要 —— 目标字体本来就在集合里，说明后续两组差别不是
-        「找不到苹方」，而是「认不认那个 Windows 名字」。
+        「找不到目标字体」，而是「认不认那个 Windows 名字」。目标字体由
+        探针实测挑出（`probe.c` 的 `report_cjk_target`：集合里第一个
+        「名字查得到 + U+4E2D 有字形」的家族），见 `setUpClass` 的注释。
         """
-        result = self._run("N", None)
+        result = type(self).baseline
         self.assertTrue(result["ok"], f"探针没给出结论：{result.get('raw')}")
-        type(self)._baseline_family_count = result["familyCount"]
         self.assertGreater(result["familyCount"], 0,
                            "base 层没暴露任何字体家族；后续差分没有意义")
         self.assertFalse(result["families"]["Microsoft YaHei"]["exists"])
-        self.assertTrue(result["families"]["PingFang SC"]["exists"])
+        target = result["families"][self.target_key]
+        self.assertTrue(target["exists"],
+                        f"目标字体 {self.target_key} 在基线里不存在 —— "
+                        "setUpClass 的挑选逻辑与这里的假设不一致")
+        self.assertEqual(target["glyphs"].get("U+4E2D"), "present",
+                         f"目标字体 {self.target_key} 没有 U+4E2D 字形，"
+                         "别名对照实验失去意义")
 
     def test_font_substitutes_alone_has_no_effect_on_directwrite(self) -> None:
         """只写 `HKLM\\...\\FontSubstitutes`：家族数不变、名字仍查不到。
@@ -466,7 +502,7 @@ class TestDirectWriteRuntime(unittest.TestCase):
         这是「两条键都要写」的正面证据，也是第 13 轮的结论。三件事同时断言：
         家族数 +1（别名多出一个家族）、名字 exists、以及 U+4E2D / U+9ED1 有字形。
         最后一条是本轮新增的 —— 只断前两条的话，别名指向一个没有中文字形的
-        拉丁字体也会通过。
+        拉丁字体也会通过。别名目标是实测挑中的目标字体，不是写死的苹方。
         """
         result = self._run("R", self.reg_replacements)
         self.assertTrue(result["ok"], f"探针没给出结论：{result.get('raw')}")
@@ -476,8 +512,10 @@ class TestDirectWriteRuntime(unittest.TestCase):
                          "Replacements 应只新增一个别名家族；差分数不对说明前缀被污染")
         family = result["families"]["Microsoft YaHei"]
         self.assertTrue(family["exists"], "Replacements 写进去后 DirectWrite 应认得这个名字")
-        self.assertEqual(family["faces"], 12,
-                         "家族的字面数应为 12（与 PingFang SC 同一张字模）")
+        target = result["families"][self.target_key]
+        self.assertEqual(family["faces"], target["faces"],
+                         f"家族的字面数应与目标字体 {self.target_key} 相同"
+                         "（别名指向的就是同一张字模）")
         self.assertEqual(family["glyphs"].get("U+4E2D"), "present",
                          "名字解析到了，但字模里没有 U+4E2D —— 别名指向了无中文字形的字体")
         self.assertEqual(family["glyphs"].get("U+9ED1"), "present")
@@ -490,7 +528,7 @@ class TestDirectWriteRuntime(unittest.TestCase):
         前一条断言「字模里有 U+4E2D 的字形」。但那仍然只是**数据存在**：
         渲染器可能因为渲染模式不支持、字体表缺失、或别名的家族与字模对不上，
         而画出别的东西。本条的判据是：同一个码点，在「微软雅黑」这个别名下
-        栅格化出的 alpha 位图指纹，必须与「PingFang SC」下**完全一致**。
+        栅格化出的 alpha 位图指纹，必须与目标字体（探针实测挑中的那个）下**完全一致**。
 
         指纹按 FNV-1a 从 alpha 位图逐字节算出，不经任何近似 —— 差一个像素就不同。
         这不需要参考图、不需要人眼，也不需要「这个字应该长什么样」的先验。
@@ -501,7 +539,7 @@ class TestDirectWriteRuntime(unittest.TestCase):
         result = self._run("R", self.reg_replacements)
         self.assertTrue(result["ok"], f"探针没给出结论：{result.get('raw')}")
         alias = result["families"]["Microsoft YaHei"]
-        target = result["families"]["PingFang SC"]
+        target = result["families"][self.target_key]
         for cp in ("A", "U+4E2D", "U+9ED1"):
             with self.subTest(code_point=cp):
                 a = alias["raster"].get(cp) or {}

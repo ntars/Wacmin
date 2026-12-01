@@ -499,6 +499,119 @@ static void inspect(void **factory, void **collection, const WCHAR *family_name,
     report_raster(factory, face, 0x10FFFD, tofu_by_mode, "U+10FFFD");
 }
 
+/* 找一个「真的有中文字形」的家族，当作别名对照的目标字体。
+ *
+ * ## 为什么不在 python 侧写死目标字体名
+ *
+ * macOS 上的苹方是 `AssetsV2/com_apple_MobileAsset_Font8/.../PingFang.ttc`
+ * 这种**按需下载资源**，GitHub 的 runner 上没有它。写死「目标 = PingFang SC」
+ * 等于把这组判据变成「本机装过那份资源」的指纹 —— 在 CI 上红，读起来像产品坏了。
+ *
+ * 判据本身不关心目标字体叫什么，只要求它是「名字查得到 + U+4E2D 有字形」的
+ * 真实字模。所以：**先按偏好名单点名**（正文字体优先，结果可预期），点不到
+ * 就退化为「按集合顺序取第一个满足条件的」。名字打出来（`cjk-target-name=`），
+ * python 侧据此决定 .reg 里写什么映射值 —— 两边用的是同一张字模，像素逐点
+ * 比较才有意义。
+ */
+
+/* 名字被查到时把名字打出来并让 inspect 做全套检查（含像素层）。 */
+static void use_target(void **factory, void **collection, const WCHAR *name, int len) {
+    P("cjk-target-name="); put_wide(name, len); P("\n");
+    inspect(factory, collection, name, "FindFamilyName[cjk-target]");
+}
+
+/* 点名试一个：存在 ∧ 有字面 ∧ U+4E2D 有字形 → 用它并返回 1。 */
+static int try_target_by_name(void **factory, void **collection,
+                              const WCHAR *name, int len) {
+    UINT32 index = 0;
+    BOOL exists = 0;
+    HRESULT hr = ((HRESULT(__stdcall *)(void *, const WCHAR *, UINT32 *, BOOL *))
+                  V(collection, DW_IDWriteFontCollection_FindFamilyName))(
+        collection, name, &index, &exists);
+    if (hr < 0 || !exists) return 0;
+    void **family = 0;
+    hr = ((HRESULT(__stdcall *)(void *, UINT32, void **))
+          V(collection, DW_IDWriteFontCollection_GetFontFamily))(
+        collection, index, (void **)&family);
+    if (hr < 0 || !family) return 0;
+    UINT32 faces = ((UINT32(__stdcall *)(void *))
+                    V(family, DW_IDWriteFontFamily_GetFontCount))(family);
+    if (faces == 0) return 0;
+    void **font = 0;
+    hr = ((HRESULT(__stdcall *)(void *, UINT32, void **))
+          V(family, DW_IDWriteFontFamily_GetFont))(family, 0, (void **)&font);
+    if (hr < 0 || !font) return 0;
+    void **face = 0;
+    hr = ((HRESULT(__stdcall *)(void *, void **))
+          V(font, DW_IDWriteFont_CreateFontFace))(font, (void **)&face);
+    if (hr < 0 || !face) return 0;
+    if (has_glyph(face, 0x4E2D) != 1) return 0;
+    use_target(factory, collection, name, len);
+    return 1;
+}
+
+/* 取集合里第 i 个家族的名字（最多 255 个 UTF-16 码元），成功返回长度，失败 -1。 */
+static int family_name_at(void **collection, UINT32 i, WCHAR *buf, int cap) {
+    void **family = 0;
+    HRESULT hr = ((HRESULT(__stdcall *)(void *, UINT32, void **))
+                  V(collection, DW_IDWriteFontCollection_GetFontFamily))(
+        collection, i, (void **)&family);
+    if (hr < 0 || !family) return -1;
+    UINT32 faces = ((UINT32(__stdcall *)(void *))
+                    V(family, DW_IDWriteFontFamily_GetFontCount))(family);
+    if (faces == 0) return -1;
+    void **font = 0;
+    hr = ((HRESULT(__stdcall *)(void *, UINT32, void **))
+          V(family, DW_IDWriteFontFamily_GetFont))(family, 0, (void **)&font);
+    if (hr < 0 || !font) return -1;
+    void **face = 0;
+    hr = ((HRESULT(__stdcall *)(void *, void **))
+          V(font, DW_IDWriteFont_CreateFontFace))(font, (void **)&face);
+    if (hr < 0 || !face) return -1;
+    if (has_glyph(face, 0x4E2D) != 1) return -1;
+    void **names = 0;
+    hr = ((HRESULT(__stdcall *)(void *, void **))
+          V(family, DW_IDWriteFontFamily_GetFamilyNames))(family, (void **)&names);
+    if (hr < 0 || !names) return -1;
+    UINT32 len = 0;
+    hr = ((HRESULT(__stdcall *)(void *, UINT32, UINT32 *))
+          V(names, DW_IDWriteLocalizedStrings_GetStringLength))(names, 0, &len);
+    if (hr < 0 || len == 0 || (int)len >= cap) return -1;
+    hr = ((HRESULT(__stdcall *)(void *, UINT32, WCHAR *, UINT32))
+          V(names, DW_IDWriteLocalizedStrings_GetString))(names, 0, buf, len + 1);
+    if (hr < 0) return -1;
+    buf[len] = 0;
+    return (int)len;
+}
+
+static void report_cjk_target(void **factory, void **collection, UINT32 total) {
+    /* 偏好名单：正文字体优先。用名字点名而不是靠集合顺序，是因为顺序随宿主
+     * 字体安装情况变化 —— 本机实测第一个有 U+4E2D 的是 `Hannotate SC`（手写体），
+     * 拿它当目标不算错，但每次跑换一张字模会让失败信息难以复现。 */
+    static const WCHAR n_pingfang[] = {'P','i','n','g','F','a','n','g',' ','S','C',0};
+    static const WCHAR n_songti[] = {'S','o','n','g','t','i',' ','S','C',0};
+    static const WCHAR n_heiti[] = {'H','e','i','t','i',' ','S','C',0};
+    static const WCHAR n_hira[] = {'H','i','r','a','g','i','n','o',' ','S','a','n','s',' ','G','B',0};
+    static const WCHAR n_arialun[] = {'A','r','i','a','l',' ','U','n','i','c','o','d','e',' ','M','S',0};
+    static const WCHAR n_noto[] = {'N','o','t','o',' ','S','a','n','s',' ','C','J','K',' ','S','C',0};
+    const WCHAR *preferred[] = {n_pingfang, n_songti, n_heiti, n_hira, n_arialun, n_noto};
+    for (int k = 0; k < (int)(sizeof preferred / sizeof preferred[0]); k++) {
+        int len = 0;
+        while (preferred[k][len]) len++;
+        if (try_target_by_name(factory, collection, preferred[k], len)) return;
+    }
+
+    /* 点名都不在：按集合顺序取第一个「有字面且 U+4E2D 有字形」的家族。 */
+    static WCHAR buf[256];
+    for (UINT32 i = 0; i < total; i++) {
+        int len = family_name_at(collection, i, buf, 256);
+        if (len <= 0) continue;
+        use_target(factory, collection, buf, len);
+        return;
+    }
+    P("cjk-target-name=(none)；集合里没有带 U+4E2D 字形的家族\n");
+}
+
 void entry(void) {
     g_out = GetStdHandle((DWORD)-11);
 
@@ -515,6 +628,9 @@ void entry(void) {
     UINT32 total = ((UINT32(__stdcall *)(void *))
                     V(collection, DW_IDWriteFontCollection_GetFontFamilyCount))(collection);
     P("familyCount="); I((int)total); P("\n");
+
+    /* 目标字体由实测决定（见 report_cjk_target 的注释）：CI 上没有苹方。 */
+    report_cjk_target(factory, collection, total);
 
     static const WCHAR yahei_en[] = {'M','i','c','r','o','s','o','f','t',' ','Y','a','H','e','i',0};
     static const WCHAR yahei_zh[] = {0x5FAE, 0x8F6F, 0x96C5, 0x9ED1, 0};

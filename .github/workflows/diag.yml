@@ -1,0 +1,51 @@
+name: diag
+
+# 临时诊断：把失败日志尾巴贴成提交评论，这样没有 token 也能读到。
+# 定位完即删，不是常设流水线。
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  win2mac:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: run
+        shell: bash
+        run: |
+          cd win2mac
+          npm test > /tmp/log.txt 2>&1; echo "RC=$?" >> /tmp/log.txt
+          tail -120 /tmp/log.txt > /tmp/tail.txt
+      - name: comment
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GH_SHA: ${{ github.sha }}
+        run: |
+          {
+            echo '```'
+            cat /tmp/tail.txt
+            echo '```'
+          } > /tmp/body.txt
+          python3 - <<'PY'
+import json, os, urllib.request
+body = open('/tmp/body.txt', encoding='utf-8', errors='replace').read()
+payload = json.dumps({'body': 'diag win2mac(Windows):\n' + body[:60000]}).encode()
+req = urllib.request.Request(
+    f"https://api.github.com/repos/{os.environ['GH_REPO']}/commits/{os.environ['GH_SHA']}/comments",
+    data=payload, method='POST',
+    headers={'Authorization': f"token {os.environ['GH_TOKEN']}", 'Accept': 'application/vnd.github+json'})
+try:
+    print(urllib.request.urlopen(req).status)
+except Exception as e:
+    print('comment failed', e)
+PY

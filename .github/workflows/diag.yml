@@ -102,6 +102,32 @@ jobs:
           else
             python3 -m wepack layers build base --timeout 600
           fi
+      - name: 缓存 dotnet 层
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/layers/dotnet
+          key: wexe-dotnet-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 构建 dotnet 层
+        continue-on-error: true
+        working-directory: exeonmac
+        run: |
+          fw="$HOME/Library/Application Support/wexe/layers/dotnet/drive_c/windows/Microsoft.NET/Framework"
+          if ls "$fw"/*/mscorlib.dll >/dev/null 2>&1; then
+            echo "dotnet 层已在缓存中"
+          else
+            python3 -m wepack layers build dotnet --timeout 600
+          fi
+      - name: 建 DirectWrite 探针
+        continue-on-error: true
+        working-directory: exeonmac
+        run: |
+          cache="$HOME/Library/Caches/cargo-xwin"
+          mkdir -p "$cache"
+          ln -sf "$(xcrun -f clang)" "$cache/clang-cl"
+          lld=$(find "$HOME/.rustup" -name rust-lld -type f | head -1)
+          [ -n "$lld" ] || { echo "找不到 rust-lld"; exit 1; }
+          ln -sf "$lld" "$cache/lld-link"
+          sh tools/dwrite-probe/build.sh
       - name: 取证
         if: always()
         shell: bash
@@ -112,6 +138,8 @@ jobs:
           log="$W/diag-log.txt"
           python3 -m unittest discover -s tests -v > "$log" 2>&1
           echo "RC=$?" >> "$log"
+          python3 tests/check_deps.py > "$W/diag-deps.txt" 2>&1
+          echo "DEPS_RC=$?" >> "$W/diag-deps.txt"
           # 每模块计数：CI 上少的那几项落在哪个模块，一眼可见。
           grep -oE '\(test_[a-zA-Z0-9_]+\.' "$log" | sort | uniq -c > "$W/diag-mods.txt"
           grep -n 'skipped' "$log" | head -20 > "$W/diag-skip.txt"
@@ -121,8 +149,10 @@ jobs:
           python3 tests/check_no_skips.py "$log" --min "$MIN" > "$W/diag-gate.txt" 2>&1
           echo "GATE_RC=$?" >> "$W/diag-gate.txt"
           {
+            echo '=== check_deps ==='; cat "$W/diag-deps.txt"
             echo '=== 每模块计数 ==='; cat "$W/diag-mods.txt"
             echo '=== skipped 行 ==='; cat "$W/diag-skip.txt"
+            echo '=== FAIL/ERROR ==='; grep -n -A12 'FAIL:\|ERROR:' "$log" | head -160
             echo "=== min => $MIN ==="
             echo '=== gate ==='; cat "$W/diag-gate.txt"
             echo '=== tail ==='; tail -8 "$log"

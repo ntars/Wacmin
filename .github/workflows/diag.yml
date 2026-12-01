@@ -38,6 +38,8 @@ jobs:
             grep -n '^### \|^RC_' "$log"
             echo '=== not ok ==='
             grep -n -A22 'not ok' "$log" | head -400
+            echo '=== exit-matrix rows ==='
+            sed -n '/### exit-matrix/,$p' "$log" | head -40
             echo '=== sums ==='
             grep -nE '^[#ℹ] (tests|pass|fail|skipped)' "$log" | tail -20
           } > "$GITHUB_WORKSPACE/diag-tail.txt"

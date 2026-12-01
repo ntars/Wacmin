@@ -44,3 +44,50 @@ jobs:
               commit_sha: context.sha,
               body,
             })
+
+  exeonmac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安装打包工具
+        run: brew install makensis sevenzip
+      - name: 缓存 wine 运行时
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/wexe/runtime
+          key: wexe-wine-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: 装运行时
+        working-directory: exeonmac
+        run: python3 -m wepack runtime install
+      - name: 依赖检查
+        working-directory: exeonmac
+        run: python3 tests/check_deps.py
+      - name: 跑测试
+        working-directory: exeonmac
+        run: |
+          python3 -m unittest discover -s tests -v > /tmp/log.txt 2>&1
+          echo "RC=$?" >> /tmp/log.txt
+          tail -160 /tmp/log.txt > /tmp/tail.txt
+          true
+      - name: comment
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            let tail = 'no log'
+            try {
+              tail = fs.readFileSync('/tmp/tail.txt', 'utf8')
+            } catch (error) {
+              tail = `tail.txt 读不到：${error.message}`
+            }
+            const body = 'diag exeonmac(macOS):\n```\n' + tail.slice(-50000) + '\n```'
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha,
+              body,
+            })

@@ -26,7 +26,14 @@ jobs:
           cd win2mac
           npm test > "$GITHUB_WORKSPACE/diag-log.txt" 2>&1
           echo "RC=$?" >> "$GITHUB_WORKSPACE/diag-log.txt"
-          tail -140 "$GITHUB_WORKSPACE/diag-log.txt" > "$GITHUB_WORKSPACE/diag-tail.txt"
+          {
+            echo '=== not ok ==='
+            grep -n -A25 '^not ok\|^ *not ok' "$GITHUB_WORKSPACE/diag-log.txt" | head -200
+            echo '=== # Subtest lines around failures ==='
+            grep -n 'Subtest' "$GITHUB_WORKSPACE/diag-log.txt" | head -0
+            echo '=== summary ==='
+            tail -12 "$GITHUB_WORKSPACE/diag-log.txt"
+          } > "$GITHUB_WORKSPACE/diag-tail.txt"
           true
       - name: comment
         if: always()
@@ -75,7 +82,12 @@ jobs:
           set +e
           python3 -m unittest discover -s tests -v > "$GITHUB_WORKSPACE/diag-log.txt" 2>&1
           echo "RC=$?" >> "$GITHUB_WORKSPACE/diag-log.txt"
-          tail -160 "$GITHUB_WORKSPACE/diag-log.txt" > "$GITHUB_WORKSPACE/diag-tail.txt"
+          {
+            echo '=== FAIL/ERROR ==='
+            grep -n -B2 -A20 'FAIL:\|ERROR:' "$GITHUB_WORKSPACE/diag-log.txt" | head -300
+            echo '=== summary ==='
+            tail -15 "$GITHUB_WORKSPACE/diag-log.txt"
+          } > "$GITHUB_WORKSPACE/diag-tail.txt"
           true
       - name: comment
         if: always()

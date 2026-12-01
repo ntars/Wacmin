@@ -767,17 +767,17 @@ The dividing line is "was this gate ever executed": a non-existent path never re
 
 #### 5.2.1 The nine exit-code semantics
 
-| Code | Meaning | When used |
-|---|---|---|
-| 0 | Success | Flow completed and artefact verification passed |
-| 1 | Unclassified failure | Internal error or a failure not covered elsewhere (`9999`) |
-| 2 | Parameter error | Missing, misspelled or mutually exclusive CLI arguments (`1002` / `1003` / `1004`) |
-| 3 | Capability not implemented | The feature belongs to a later stage and is explicitly not done yet (`7001`) |
-| 4 | Explicitly unsupported | The input's type or category falls inside a hard boundary; no bypass attempted (`1005`) |
-| 5 | Missing external dependency | makensis / wine / 7z / innoextract etc. absent (`2001` / `2002`) |
-| 6 | Build or installation failure | Project build, dependency collection, staging or compilation error (`4001`–`5002`) |
-| 7 | Artefact verification failure | The artefact exists but violates the spec: wrong architecture, missing files, hash mismatch (`6001`–`6003`) |
-| 130 | User interruption | SIGINT / SIGTERM received (`9001`) |
+| Code | Meaning | When used | What to do |
+|---|---|---|---|---|
+| 0 | Success | Flow completed and artefact verification passed | Nothing to do; the artefact is in the `--out` directory |
+| 1 | Unclassified failure | Internal error or a failure not covered elsewhere (`9999`) | Open an issue with the exact command, exit code and log (template in `CONTRIBUTING`) |
+| 2 | Parameter error | Missing, misspelled or mutually exclusive CLI arguments (`1002` / `1003` / `1004`) | Read the parameter named in the error, fix it against `--help`, rerun; do not guess extra flags |
+| 3 | Capability not implemented | The feature belongs to a later stage and is explicitly not done yet (`7001`) | Out of scope for this stage; see the boundaries in chapter 14 and do not substitute another direction |
+| 4 | Explicitly unsupported | The input's type or category falls inside a hard boundary; no bypass attempted (`1005`) | Change the input; a hard boundary does not loosen with different flags |
+| 5 | Missing external dependency | makensis / wine / 7z / innoextract etc. absent (`2001` / `2002`) | Install the one tool `wacmin-console doctor` names and rerun; items reported "unverified" can only turn green once the tool is present |
+| 6 | Build or installation failure | Project build, dependency collection, staging or compilation error (`4001`–`5002`) | Reproduce with the project's own build command in a terminal; keep the staging area with `--keep-staging` when the packer is at fault |
+| 7 | Artefact verification failure | The artefact exists but violates the spec: wrong architecture, missing files, hash mismatch (`6001`–`6003`) | **Do not distribute.** Read the per-item report; first rule out "not verified because a tool was missing" (that is 5) |
+| 130 | User interruption | SIGINT / SIGTERM received (`9001`) | Rerun; any artefact left half-written counts as 7 and must not be shipped |
 
 **The distinction between 3 and 4 is deliberate**: 3 means "not done now, will be done later"; 4 means "never will be done". Callers use it to decide between retrying and abandoning.
 
@@ -2427,14 +2427,14 @@ Performance in each direction is determined by its foundation; this project only
 
 | Subproject | Tests | Duration | Notes |
 |---|---|---|---|
-| mac2win | 185 | about 23 seconds | Includes 12 PE truncation guards (section-table declared length / optional-header field span / section table past the end / the one-byte-short boundary / the `gui:false` path / 4 KiB-window re-read / genuinely illegal e_lfanew kept apart from genuinely truncated, see 15.32), framework default build-command coverage guards and a Flutter end-to-end artefact loop |
+| mac2win | 191 | about 23 seconds | Includes 12 PE truncation guards (section-table declared length / optional-header field span / section table past the end / the one-byte-short boundary / the `gui:false` path / 4 KiB-window re-read / genuinely illegal e_lfanew kept apart from genuinely truncated, see 15.32), framework default build-command coverage guards and a Flutter end-to-end artefact loop |
 | exeonmac | 552 | about 5m2s | Includes on-the-spot NSIS / Inno compilation, 3 real wine installs, 2 real layer builds, 2 matches against real layers, 3 import-time side-effect guards (static repo-wide scan, dynamic sentinel, scan-scope guard), 2 in-window signal tests (SIGTERM / SIGINT, window widened by a fake wine), 10 font-substitution format/root-key/check guards (2 of which scan the real binaries for both font paths), 6 restart-suppression one-shot-stamp guards + 1 real-wine landing check, 7 registry-write-site inventory guards (inventory equals reality / no ghost entries / stamp mechanism present / no `reg add` / the scanner itself has teeth / comments are not hits / the placeholder path must not import), and 21 DirectWrite-probe guards (slot self-test / macro-only / glyph coverage / pixel rasterization / three rendering modes / pure-function landing checks / four real-wine arms, one of them a Latin-only alias negative control), 9 guards on "truncated is not the wrong format" wording (PE shorter than the DOS header / PE cut before the COFF header / e_lfanew genuinely illegal / CFB shorter than 512 / CFB magic genuinely wrong / detect's evidence chain must not contradict itself / a genuinely non-PE file still says non-PE, see 15.30), and 18 guards on "incomplete file is not a missing resource" (`pe.truncated()` predicate 5 / the three kinds of empty from `resources()` 5 / ICONDIR and payload truncation at the icon layer 8, see 15.31) |
-| win2mac | 130 | about 2 seconds | |
+| win2mac | 133 | about 2 seconds | |
 | apponwin | 96 | about 0.5 seconds | |
 | console | 254 | about 23 seconds | Includes 8 line-break quality guards + 11 keyboard-focus guards |
 | ai | 132 | about 9 seconds | |
-| contracts | 141 | about 4 seconds | Includes documentation-count, Appendix C guard, table-scope guard, 8 table-structure guards (cell count per block against the header, see 15.29⑦) and 20 section-number symmetry guards (including Chinese-numeral top-level chapters, see 15.32⑧) |
-| **Total** | **1490** | — | See "0 skipped repository-wide" below |
+| contracts | 148 | about 4 seconds | Includes documentation-count, Appendix C guard, table-scope guard, 8 table-structure guards (cell count per block against the header, see 15.29⑦) and 20 section-number symmetry guards (including Chinese-numeral top-level chapters, see 15.32⑧) plus 7 `--actual` cross-checks (see 15.33) |
+| **Total** | **1506** | — | See "0 skipped repository-wide" below |
 
 **Zero skips repository-wide.** This is not a nice-looking number but a hard constraint: both `OK (skipped=N)` and `# skipped N` exit with status 0, so a skipped test looks exactly like a passing one in the report. Two cases of "CI green while the guard was off duty" were measured:
 
@@ -5027,6 +5027,55 @@ The second improvement came from negative verification too: the first version re
 ---
 
 
+### 15.33 The count guard in 12.1 enforced self-consistency, not correctness: where 185 and 191 differ (measured 2026-12-01)
+
+12.1 claims to be "the single source of truth for test counts", and `--check` has been running all along. But its two predicates are "total equals the sum of the rows" and "both language versions match item by item" — both only ask whether **the table agrees with itself**, never whether the number equals what the tests actually ran.
+
+Measured: `cd mac2win && npm test` prints `# tests 191`, while the table and the English edition both say **185** — off by 6; the total says 1490 against an actual 1496. And at that moment `node contracts/doc-counts.mjs --check` reported "12.1 counts consistent: 7 modules totalling 1490, both versions identical" and exited 0. **Two places being wrong together is the structural blind spot of a self-consistency check**: both editions come from one source, so an identical error compares equal; the total is derived from the rows, so the same error stays self-consistent.
+
+The fix is not "remember to count next time" but wiring the number to real output:
+
+```bash
+cd mac2win && npm test 2>&1 | tee /tmp/m2w-tests.log
+node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log
+```
+
+`--actual` reads the summary line from the log (Node's `# tests N` and `ℹ tests N`, Python's `Ran N tests in`) and compares it with the table: on a match it prints the number to stdout as the `check-no-skips` baseline; on a mismatch it exits 1 with both numbers and the difference on stderr; and when no summary line can be read it also exits 1 rather than falling back to 0 — a 0 would make "the log was truncated" look exactly like "nothing ran". The mac2win and exeonmac CI jobs each run it as an extra step, the same command as local.
+
+Numbers corrected: mac2win 185 → **191**, total 1490 → **1496**; after this round's 7 new `--actual` guards, contracts 141 → **148**; win2mac gained 3 tests from the honesty change (130 → **133**), so the total → **1506**.
+
+### 15.34 Change review (CR 2026-12-01): five backfill cards and their measured numbers
+
+This round added no features: it turned three paths that claimed "verified" into paths that actually verify. Numbers below come from command output produced during the work, not from memory.
+
+| Quantity | Measured | Source |
+|---|---|---|
+| Exit codes | **9** (`0/1/2/3/4/5/6/7/130`) | key count of `codes` in `contracts/exit-codes.json`; `validate.mjs` prints "13 exit-code ↔ error-code declarations" |
+| Error-code declarations | **13** (`1002/1003/1004/1005/2001/2002/4001/5002/6001/6003/7001/9001/9999`) | same file, each `errorSegment` expanded and de-duplicated |
+| Segments | **9** (1000/2000/3000/4000/5000/6000/7000/9000/9999) | `segments` in `contracts/error-prefixes.json` |
+| Prefixes | **4** (`M2W`/`EOM`/`AOW`/`W2M`) + 2 reserved (`WAC`/`CNT`) | same file |
+| Report direction instances | **4** (schema `direction` enum); **3** produced a real `--json` report this round (mac2win verify / win2mac verify / apponwin assess) | `contracts/run-report.schema.json` plus three live runs |
+| Total tests | **1506** (mac2win 191 / exeonmac 552 / win2mac 133 / apponwin 96 / console 254 / ai 132 / contracts 148) | `node contracts/doc-counts.mjs --check` |
+| Acceptance items | **28/28** (24 default without artefacts + 4 honesty items; `27/27` with `--skip-exeonmac-tests`) | final line of `node contracts/acceptance.mjs --honesty` |
+
+All five cards land on one distinction: **`ok` (did the check find a problem) is not `complete` (was every item actually checked)**. mac2win without 7-Zip exits 5 and states "5 items not verified"; win2mac assembling a `.app` off macOS exits 5 and states "1 item not verified"; `apponwin spike` on a non-Windows host exits 5 and reports "unverified". Those 5s are kept apart from the 7 that means "checked and failed", and `complete` / `unverified` are kept apart in the report. `successReport` used to return `complete: true, unverified: []` unconditionally, which is the tool announcing on the artefact's behalf that everything was checked.
+
+The honesty group used to be three `--help` assertions wired to `fail: true`: all three CLIs exit 0 on `--help`, so those three had been FAILing, and the FAIL was read as "the guard holds". `--help` cannot touch 7-Zip, plutil or WSL2 either. The three assertions are now `MAC2WIN_NO_7ZIP=1` plus a real artefact verify, a real `.app` verified with `PATH=''`, and `apponwin spike`, each asserting the exit code is exactly **5**.
+
+### 15.35 Acceptance-command ledger (landed 2026-12-01)
+
+Guard scripts get edited too. So that "the test went red, edit the assertion" leaves a trace, the hashes of the judgement files under `contracts/` plus both sides' verify tests are sealed into [`ACCEPTANCE.sha256`](./ACCEPTANCE.sha256) and checked by [`tools/acceptance-ledger.mjs`](./tools/acceptance-ledger.mjs):
+
+| Command | Behaviour |
+|---|---|
+| `node tools/acceptance-ledger.mjs --list` | Lists the 19 files in scope (`contracts/*.mjs`, `contracts/*.json`, `tools/check-no-skips.mjs`, `mac2win/test/verify-honesty.test.mjs`, `win2mac/test/verify.test.mjs`) |
+| `node tools/acceptance-ledger.mjs --verify` | Compares each file; exits **0** when all match, **1** on an unlogged change / MISSING / NEW guard, naming each |
+| `node tools/acceptance-ledger.mjs --seal --confirm` | Re-seals; without `--confirm` it exits **2** |
+
+The rule is "change it, but say why": a modified file reports `MODIFIED (已登记 / logged)` and exits 0 when `ACCEPTANCE.log` has a line mentioning it **after** the last seal; with no such line it reports `MODIFIED (未登记)` and exits 1. Log lines written before the seal do not count — otherwise an old reason becomes a permanent whitelist (covered by the test `封存前的日志行不能当白名单`). The ledger covers judgement files only, never product code; `--seal` is manual because a mistaken seal freezes a broken assertion as the baseline.
+
+Measured: after sealing 19 files, `--verify` exits 0 (`19 个文件与台账一致`), and the tool's own 8 tests pass (`node --test tools/acceptance-ledger.test.mjs`).
+
 ## 16. Changelog
 
 The changelog is maintained on the **GitHub Releases** page: <https://github.com/ntars/Wacmin/releases>
@@ -5475,6 +5524,8 @@ Responding item by item to the ten requirements in chapter 5 of `README提示词
 | 9 | `README_EN.md` synchronised with the Chinese version, language links at the top of both | Yes. Section headings correspond one-to-one; both link to each other at the top |
 | 10 | Legal text in `NOTICE` retains the English original and matches the README | Yes. The MIT warranty disclaimer is retained verbatim in English; the dependency list matches chapter 6 |
 
+**Correction record, 2026-12-01**: 12.1 once recorded mac2win as 185 tests (`npm test` measures 191) and the total as 1490 (actual 1496), while `--check` reported "counts consistent" and exited 0 — it only asks whether the table agrees with itself (total equals the sum of the rows, both editions identical), never how many tests actually ran. Both editions come from one source, so an identical error always compares equal; that is the structural blind spot of a self-consistency check. It is now cross-checked against real test logs by `--actual` (see 15.33), which is the first time item 6 of this checklist — "test scale (12.1) matches measured output" — is actually enforced.
+
 ---
 
 ## Appendix D: Release Acceptance Checklist
@@ -5486,7 +5537,7 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 | 1 | Contract and doc consistency | `node contracts/validate.mjs && node contracts/doc-counts.mjs --check && node console/bin/wacmin-console.mjs contract` | All exit 0; section 12.1 counts and both READMEs agree |
 | 2 | Four entry points healthy | `node console/bin/wacmin-console.mjs doctor` | All four directions report `ok: true` |
 | 3 | ExeOnMac dependencies | `cd exeonmac && python3 tests/check_deps.py` | Exit 0, prints "dependencies complete" |
-| 3b | One-command execution | `node contracts/acceptance.mjs`; add `--artifacts` when real artefacts are present in the repo-root `.acceptance/` | Every item reports `PASS`, final line `16/16 passed` (artefact items auto-skip when absent) |
+| 3b | One-command execution | `node contracts/acceptance.mjs`; add `--artifacts` when real artefacts are present in the repo-root `.acceptance/`; `--honesty` also runs the four missing-tool paths | Every item reports `PASS`, final line `24/24 passed` (default; artefact items auto-skip when absent) / `27/27 passed` (with artefacts) / `28/28 passed` (`--honesty`; `27/27` with `--skip-exeonmac-tests`) |
 | 4 | Full automated tests | The seven test commands in 18.2 | All exit 0; `fail=0` and `skipped=0`; ExeOnMac reports `Ran 552 tests / OK` |
 | 5 | Mac2Win release artefact | `mkdir -p /tmp/e2e/dist && echo '<h1>ok</h1>' > /tmp/e2e/dist/index.html && echo '{"name":"e2e","version":"1.0.0"}' > /tmp/e2e/package.json && node mac2win/bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json && node contracts/validate.mjs --report /tmp/e2e/report.json` | Produces `e2e-1.0.0-x86-setup.exe` (~20 MB); report validates |
 | 6 | Mac2Win artefact re-check | `node mac2win/bin/mac2win.mjs verify /tmp/e2e/out/e2e-1.0.0-x86-setup.exe` | Verification passes (exit 0). The in-build report has **11** green checks including per-file payload hashes; a standalone `verify` has no build manifest to compare against, so it runs **10** — see 15.6 |
@@ -5499,12 +5550,13 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 
 ---
 
-**Last updated**: 2026-11-30 · the release acceptance checklist moved from the middle of the body to Appendix D, restoring the 20-chapter order
+**Last updated**: 2026-12-01 · backfill CR complete: 12.1 counts are now bound to live test output (185 → 191), missing-tool paths exit 5 for real, and an acceptance-command ledger seals 19 judgement files; §15.33, §15.34 and §15.35 record it
 
 ---
 
 ## Related Files
 
-- Progress: [`PROGRESS.md`](./PROGRESS.md)
+- Progress: [`PROGRESS.md`](./PROGRESS.md) (see the "Backfill cards (CR 2026-12-01)" section)
+- Why the count guard enforced self-consistency rather than correctness: [§15.33](#1533-the-count-guard-in-121-enforced-self-consistency-not-correctness-where-185-and-191-differ-measured-2026-12-01) · This round's CR numbers: [§15.34](#1534-change-review-cr-2026-12-01-five-backfill-cards-and-their-measured-numbers) · Acceptance-command ledger: [§15.35](#1535-acceptance-command-ledger-landed-2026-12-01)
 - Licensing: [`LICENSE`](./LICENSE) · Third-party components and trademark notice: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
 - Chinese version: [`README.md`](./README.md)

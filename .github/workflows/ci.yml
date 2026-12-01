@@ -82,7 +82,10 @@ jobs:
           }
           grep -E "^# (tests|pass|fail|skipped)" /tmp/m2w-tests.log
           # 基线取自 README 12.1，不在 workflow 里另存一份数字。
-          MIN=$(node ../contracts/doc-counts.mjs --min mac2win)
+          # `--actual` 顺带把 12.1 与这份日志的真实项数交叉核对：只校验
+          # 「表格自洽」时，185 与实跑 191 差 6 项，`--check` 照样全绿。
+          # 见 15.33。不符则这条命令退 1，MIN 拿不到值，下一步不会误跑。
+          MIN=$(node ../contracts/doc-counts.mjs --min mac2win --actual /tmp/m2w-tests.log)
           node test/check-no-skips.mjs /tmp/m2w-tests.log --min "$MIN"
       - name: 端到端打包（静态站）
         working-directory: mac2win
@@ -93,6 +96,24 @@ jobs:
           node bin/mac2win.mjs build /tmp/e2e --out /tmp/e2e/out --report > /tmp/e2e/report.json
           node ../contracts/validate.mjs --report /tmp/e2e/report.json
           ls -la /tmp/e2e/out/*.exe
+
+  honesty:
+    name: 诚实性硬化组（macOS arm64）
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 安装打包工具
+        # mac2win 的缺 7-Zip 断言要现场造一个真产物，造产物需要 makensis
+        # 与 7zz；验的恰恰是「7-Zip 被拿掉以后」的行为。
+        run: brew install makensis sevenzip
+      - name: 缺工具路径必须退 5，而不是 0
+        # C3.1：ok（有没有查出问题）与 complete（是不是全验了）是两个维度。
+        # 这一组此前是三条 `--help` 断言 —— 它们测的是参数解析，而且因为
+        # `--help` 退 0、断言期待非 0，一直在 FAIL 并被当成守住了。
+        run: node contracts/acceptance.mjs --honesty --skip-exeonmac-tests
 
   exeonmac:
     name: exeonmac（macOS arm64）
@@ -167,8 +188,8 @@ jobs:
             exit 1
           }
           tail -5 /tmp/eom-tests.log
-          # 同上，基线取自 README 12.1。
-          MIN=$(node ../contracts/doc-counts.mjs --min exeonmac)
+          # 同上，基线取自 README 12.1，并与实跑数交叉核对（见 15.33）。
+          MIN=$(node ../contracts/doc-counts.mjs --min exeonmac --actual /tmp/eom-tests.log)
           python3 tests/check_no_skips.py /tmp/eom-tests.log --min "$MIN"
 
       - name: 报告合规

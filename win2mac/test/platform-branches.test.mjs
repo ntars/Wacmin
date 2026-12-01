@@ -29,6 +29,8 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, readdirSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 import { plutilLint, verifyBundle } from '../src/core/verify.mjs'
 import { ErrorCode } from '../src/core/errors.mjs'
@@ -46,6 +48,10 @@ async function makeApp(root) {
   <key>CFBundleIdentifier</key><string>com.example.demo</string>
   <key>CFBundleExecutable</key><string>Demo</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
 </dict></plist>`)
   await writeFile(join(appDir, 'Contents', 'MacOS', 'Demo'), 'x')
   return appDir
@@ -99,6 +105,64 @@ describe('verifyBundle 的平台分支', () => {
     assert.equal(result.available, false)
     assert.equal(result.ok, true, '不可用不等于校验失败')
     assert.match(result.detail, /非 macOS/u)
+  })
+
+  test('win32：未验证项必须非空 —— 报告不许声称「全验了」', async () => {
+    /*
+     * 2026-12-01 之前这里只有一句 warnings：`plutil / codesign / 双击
+     * 均未验证` 是给人看的免责声明，而报告里的 `complete` 恒为 true。
+     * 于是在 Windows 上只做文本级检查与在 macOS 上全验过，在报告层面
+     * 完全一样 —— 脚本无从分流。`unverified` 就是这条信息的结构化形式。
+     */
+    const root = await mkdtemp(join(tmpdir(), 'w2m-plat-'))
+    try {
+      const appDir = await makeApp(root)
+      const result = await verifyBundle(appDir, { platform: 'win32' })
+      assert.ok(Array.isArray(result.unverified), 'unverified 必须是数组')
+      assert.ok(result.unverified.length >= 2,
+        `未验证项至少应有 plutil 与 codesign 两条，实际：${JSON.stringify(result.unverified)}`)
+      assert.ok(result.unverified.some((item) => /plutil/u.test(item)))
+      assert.ok(result.unverified.some((item) => /codesign/u.test(item)))
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test('darwin + plutil 可用时未验证项为空', async (t) => {
+    if (process.platform !== 'darwin') {
+      t.skip('这条只在 macOS 上有意义：别的平台必然缺 plutil')
+      return
+    }
+    const root = await mkdtemp(join(tmpdir(), 'w2m-plat-'))
+    try {
+      const appDir = await makeApp(root)
+      const result = await verifyBundle(appDir, { platform: 'darwin' })
+      assert.deepEqual(result.unverified, [],
+        `plutil 可用时不该有未验证项，实际：${JSON.stringify(result.unverified)}`)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test('CLI：缺 plutil 时退出码 5，不是 0', async () => {
+    /*
+     * 这条用剥掉 PATH 的方式真的制造「缺工具」：`execFile('plutil')`
+     * 直接 ENOENT，而不是靠 mock 一个返回 false 的函数。mock 只能测到
+     * 「我写的那行 if 走了」，测不到「plutil 到底找不着时会不会退 5」。
+     */
+    const root = await mkdtemp(join(tmpdir(), 'w2m-plat-'))
+    try {
+      const appDir = await makeApp(root)
+      const bin = fileURLToPath(new URL('../bin/win2mac.mjs', import.meta.url))
+      const r = spawnSync(process.execPath, [bin, 'verify', appDir], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: '' },
+      })
+      assert.equal(r.status, 5, `应退 5（缺外部依赖），实际 ${String(r.status)}：${r.stdout}${r.stderr}`)
+      assert.match(`${r.stdout}${r.stderr}`, /未验证/u)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 
   test('默认参数仍走本机平台，行为不变', async () => {

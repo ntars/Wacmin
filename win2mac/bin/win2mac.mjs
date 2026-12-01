@@ -355,9 +355,23 @@ async function commandVerify(positional, values = {}) {
   if (result.ok) tracker.leave('verify')
   else tracker.markFailed(ErrorCode.VERIFY_FAILED)
 
+  /*
+   * 「验了的有问题」与「该验的没验」是两件事，退出码要分开：
+   *   ok=false                → 校验不通过（7）
+   *   ok=true 但有未验证项     → 缺外部依赖，不能算通过（5）
+   *   ok=true 且全部验到       → 0
+   *
+   * 早先这里是 `result.ok ? 0 : 7`，`unverified` 根本不存在 —— 在
+   * Windows 上只做文本级 plist 检查也报「校验通过、退 0」，与 macOS
+   * 上 plutil + 结构全验过的结果无法区分。
+   */
+  const unverified = result.unverified ?? []
+
   if (values.json === true) {
     process.stdout.write(`${JSON.stringify({
       ok: result.ok,
+      complete: unverified.length === 0,
+      unverified,
       checks: result.checks,
       warnings: result.warnings,
     }, undefined, 2)}\n`)
@@ -370,8 +384,13 @@ async function commandVerify(positional, values = {}) {
     for (const warning of result.warnings) {
       process.stdout.write(`[WARN] ${warning}\n`)
     }
+    for (const item of unverified) {
+      process.stdout.write(`[WARN] 未验证：${item}\n`)
+    }
   }
-  process.exitCode = result.ok ? 0 : exitCodeOf(ErrorCode.VERIFY_FAILED)
+  process.exitCode = result.ok
+    ? (unverified.length === 0 ? 0 : exitCodeOf(ErrorCode.TOOL_MISSING))
+    : exitCodeOf(ErrorCode.VERIFY_FAILED)
 
   /*
    * `--report` 的 verify 也必须是契约报告。
@@ -390,7 +409,14 @@ async function commandVerify(positional, values = {}) {
       passed: check.ok === true,
       detail: check.detail ?? '',
     }))
-    process.stdout.write(`${JSON.stringify(result.ok
+    /*
+     * 「有未验证项」也算未完成：走失败报告，ok=false、exit 5、错误码
+     * W2M_2001。契约不允许 ok=true 配非 0 退出码（报告与进程会走岔），
+     * 而「缺 plutil 所以没验到」在语义上确实不是「通过」。
+     * 与 mac2win 在缺 7-Zip 时的形状保持一致：ok=false / 2001 / 5。
+     */
+    const degraded = result.ok && unverified.length > 0
+    process.stdout.write(`${JSON.stringify(result.ok && !degraded
       ? successReport({
         config: { target: 'arm64' },
         result: { artifact: target, artifactSize: 0, durationMs: 0 },
@@ -400,11 +426,17 @@ async function commandVerify(positional, values = {}) {
         warnings: result.warnings,
       })
       : failureReport({
-        error: new BuildError(ErrorCode.VERIFY_FAILED,
-          `产物校验未通过（${String(result.checks.filter((c) => !c.ok).length)} 项）`, {
-            details: result.checks.filter((c) => !c.ok)
-              .map((c) => `${c.name}：${c.detail}`),
-          }),
+        error: degraded
+          ? new BuildError(ErrorCode.TOOL_MISSING,
+            `校验未完成：${String(unverified.length)} 项没有验证`, {
+              hint: '缺外部依赖，因此这些项无从验证。缺什么见 details。',
+              details: unverified,
+            })
+          : new BuildError(ErrorCode.VERIFY_FAILED,
+            `产物校验未通过（${String(result.checks.filter((c) => !c.ok).length)} 项）`, {
+              details: result.checks.filter((c) => !c.ok)
+                .map((c) => `${c.name}：${c.detail}`),
+            }),
         tracker,
         exitCode: process.exitCode,
         command: 'verify',

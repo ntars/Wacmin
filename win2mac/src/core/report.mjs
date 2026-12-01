@@ -129,11 +129,21 @@ function hostSnapshot() {
  *   doctor / verify 这类「逐项结论」命令的检查项。调用方传入时以它为准，
  *   因为这类命令的成功与否本身就没有产物，`artifacts` 为空是正常的。
  * @param {string[]} [input.warnings] 覆盖默认警告来源。
+ * @param {number} [input.exitCode] 进程退出码。成功路径默认 0，但「缺工具、
+ *   只验了一部分」时进程退 5 —— 报告里的 exitCode 必须与它一致，
+ *   否则脚本按报告分流会与按退出码分流走岔（apponwin 就踩过这个坑：
+ *   报告写 5、进程退 2、错误码又是第三个值）。
+ * @param {string[]} [input.unverified] 「这次没验的项」。非空即 complete=false。
+ *   `ok` 与 `complete` 是两个维度：前者是「验了的那些有没有问题」，
+ *   后者是「该验的是不是都验了」。缺工具时 ok 仍可为 true（没查出问题），
+ *   但 complete 必须是 false —— 否则「只做了文本级检查」与「全验过」
+ *   在报告里长得一样。
  * @returns {object} 符合契约的报告。
  */
 export function successReport(input) {
   const { config, result, tracker, command = 'build' } = input
   const finishedAt = Date.now()
+  const unverified = input.unverified ?? []
 
   const artifacts = []
   if (result.artifact !== null) {
@@ -156,7 +166,7 @@ export function successReport(input) {
     schemaVersion: SCHEMA_VERSION,
     direction: DIRECTION,
     ok: true,
-    exitCode: 0,
+    exitCode: input.exitCode ?? 0,
     command,
     startedAt: new Date(tracker.startedAt).toISOString(),
     finishedAt: new Date(finishedAt).toISOString(),
@@ -167,8 +177,8 @@ export function successReport(input) {
     checks: input.checks ?? [],
     warnings,
     error: null,
-    complete: true,
-    unverified: [],
+    complete: unverified.length === 0,
+    unverified,
   }
 }
 

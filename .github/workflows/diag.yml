@@ -64,29 +64,29 @@ jobs:
         with:
           python-version: '3.12'
       - name: 安装打包工具
+        continue-on-error: true
         run: brew install makensis sevenzip
-      - name: 缓存 wine 运行时
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Application Support/wexe/runtime
-          key: wexe-wine-${{ runner.os }}-${{ runner.arch }}-v1
-      - name: 装运行时
-        working-directory: exeonmac
-        run: python3 -m wepack runtime install
-      - name: 依赖检查
-        working-directory: exeonmac
-        run: python3 tests/check_deps.py
-      - name: 跑测试
-        working-directory: exeonmac
+      - name: 全流程取证
+        if: always()
+        shell: bash
         run: |
           set +e
-          python3 -m unittest discover -s tests -v > "$GITHUB_WORKSPACE/diag-log.txt" 2>&1
-          echo "RC=$?" >> "$GITHUB_WORKSPACE/diag-log.txt"
+          log="$GITHUB_WORKSPACE/diag-log.txt"
+          : > "$log"
+          echo '### runtime install' >> "$log"
+          (cd exeonmac && python3 -m wepack runtime install) >> "$log" 2>&1
+          echo "RC_runtime=$?" >> "$log"
+          echo '### check_deps' >> "$log"
+          (cd exeonmac && python3 tests/check_deps.py) >> "$log" 2>&1
+          echo "RC_deps=$?" >> "$log"
+          echo '### unittest' >> "$log"
+          (cd exeonmac && python3 -m unittest discover -s tests -v) >> "$log" 2>&1
+          echo "RC_tests=$?" >> "$log"
           {
             echo '=== FAIL/ERROR ==='
-            grep -n -B2 -A20 'FAIL:\|ERROR:' "$GITHUB_WORKSPACE/diag-log.txt" | head -300
+            grep -n -B2 -A20 'FAIL:\|ERROR:' "$log" | head -300
             echo '=== summary ==='
-            tail -15 "$GITHUB_WORKSPACE/diag-log.txt"
+            tail -15 "$log"
           } > "$GITHUB_WORKSPACE/diag-tail.txt"
           true
       - name: comment

@@ -505,10 +505,10 @@ Setting `XWIN_ARCH=x86` **is not enough**. That variable only decides *what to d
 
 #### Highlight 15: Installer filenames must be sanitised, never used directly as the product name
 
-- **Value**: Taking `Ondra-1.1.7-alpha-windows-x64-setup.exe` directly as the product name yields `drive_c/Wacmin/Ondra-1.1.7-alpha-windows-x64-setup`. The path is unreadable and close to NSIS's 260-character path limit.
-- **Implementation**: Split on separators, strip noise words such as architecture, version and stage markers (`setup`, `windows`, `x64`, `alpha`), then combine by rule: merge the first two segments when the first is very short and the second is not purely numeric (`MS Office`), otherwise take the first segment only (`npp` rather than `npp 8`).
+- **Value**: Taking `ExampleApp-2.3.4-windows-x64-setup.exe` directly as the product name yields `drive_c/Wacmin/ExampleApp-2.3.4-windows-x64-setup`. The path is unreadable and close to NSIS's 260-character path limit.
+- **Implementation**: Split on separators, strip noise words such as architecture, version and stage markers (`setup`, `windows`, `x64`), then combine by rule: merge the first two segments when the first is very short and the second is not purely numeric (`MS Office`), otherwise take the first segment only (`npp` rather than `npp 8`).
 - **Differentiation**: Most tools take the filename directly or take the version resource directly; the former produces unreadable paths, the latter has no fallback when the version resource is absent.
-- **Evidence**: `Ondra-1.1.7-alpha-windows-x64-setup` → `Ondra`; `npp.8.6.9.Installer.x64` → `npp`; `MS-Office-setup` → `MS Office`.
+- **Evidence**: `ExampleApp-2.3.4-windows-x64-setup` → `ExampleApp`; `npp.8.6.9.Installer.x64` → `npp`; `MS-Office-setup` → `MS Office`.
 
 #### Highlight 15b: Exactly one entry-point rule—`install` and `package` must name the same exe
 

@@ -505,10 +505,10 @@ cargo xwin build --target i686-pc-windows-msvc --release
 
 #### 亮点十五：安装包文件名必须清洗，不能直接当产品名
 
-- **价值**：`Ondra-1.1.7-alpha-windows-x64-setup.exe` 若直接取文件名当产品名，会得到 `drive_c/Wacmin/Ondra-1.1.7-alpha-windows-x64-setup`。路径既不可读，也逼近 NSIS 的 260 字符路径上限。
-- **实现方式**：按分隔符切分后剥掉架构、版本、阶段标记等噪声词（`setup`、`windows`、`x64`、`alpha` 等），再按规则组合：第一段很短且第二段非纯数字时合并两段（`MS Office`），否则只取第一段（`npp` 而不是 `npp 8`）。
+- **价值**：`ExampleApp-2.3.4-windows-x64-setup.exe` 若直接取文件名当产品名，会得到 `drive_c/Wacmin/ExampleApp-2.3.4-windows-x64-setup`。路径既不可读，也逼近 NSIS 的 260 字符路径上限。
+- **实现方式**：按分隔符切分后剥掉架构、版本、阶段标记等噪声词（`setup`、`windows`、`x64` 等），再按规则组合：第一段很短且第二段非纯数字时合并两段（`MS Office`），否则只取第一段（`npp` 而不是 `npp 8`）。
 - **差异化**：多数工具直接取文件名或直接取版本资源。前者产生不可读路径，后者在版本资源缺失时无兜底。
-- **证据**：`Ondra-1.1.7-alpha-windows-x64-setup` → `Ondra`，`npp.8.6.9.Installer.x64` → `npp`，`MS-Office-setup` → `MS Office`。
+- **证据**：`ExampleApp-2.3.4-windows-x64-setup` → `ExampleApp`，`npp.8.6.9.Installer.x64` → `npp`，`MS-Office-setup` → `MS Office`。
 
 #### 亮点十五之二：入口判据只允许一份，`install` 与 `package` 必须给出同一个 exe
 

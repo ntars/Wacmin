@@ -5,7 +5,7 @@
  *
  * 附录 C 是「README 照提示词十章逐条自检」的结论表，里面写着 8 个数字：
  * 37 个配置项、13 个环境变量、18 项外部工具、6 个子命令族、25 条亮点、
- * 第 5 章 11 节、`NOTICE` 13 章、产物校验 11 项。
+ * 第 5 章 11 节、`THIRD-PARTY.md` 13 章、产物校验 11 项。
  *
  * 这些数字**全是人手工数出来写进去的** —— 而 2026-11-19 的 W-03 巡检
  * 里，9 处文档缺陷有 4 处正是这一类（配置项 32/14/10 三个数一起过期、
@@ -20,11 +20,11 @@
  * |---|---|
  * | 配置项 37 | `config.mjs` 的 `DEFAULTS` 键数，并与 9.2 首表行数交叉验证 |
  * | 环境变量 13 | 9.3 表行数 |
- * | 外部工具 18 | 6.2 表行数，并与 `NOTICE` 第三章表行数交叉验证 |
+ * | 外部工具 18 | 6.2 表行数，并与 `THIRD-PARTY.md` 第三章表行数交叉验证 |
  * | 子命令族 6 | 10.1 首表行数 |
  * | 亮点 25 | `#### 亮点` 标题数 |
  * | 第 5 章 11 节 | `### 5.` 标题数 |
- * | `NOTICE` 13 章 | `NOTICE` 顶层「一、二、…」编号章数 |
+ * | `THIRD-PARTY.md` 13 章 | `THIRD-PARTY.md` 顶层「一、二、…」编号章数 |
  * | 产物校验 11 项 | 15.6 表行数 |
  *
  * ## 为什么单独成文件而不塞进 doc-counts.mjs
@@ -62,7 +62,7 @@ const FACT_LABEL = {
   subcommandFamilies: '子命令族数',
   highlights: '亮点条数',
   chapter5Sections: '第 5 章节数',
-  noticeChapters: 'NOTICE 章数',
+  noticeChapters: 'THIRD-PARTY.md 章数',
   artifactChecks: '产物校验项数',
 }
 
@@ -102,7 +102,7 @@ export function parseEnNumber(text) {
 /**
  * 解析中文数字（一 .. 九十九）。
  *
- * 只支持到两位，够用：附录 C 最大是「二十五」，`NOTICE` 最大是「十三」。
+ * 只支持到两位，够用：附录 C 最大是「二十五」，`THIRD-PARTY.md` 最大是「十三」。
  * 解析不了返回 null 而不是 0 —— 回退到 0 会让「写成阿拉伯数字」这类
  * 改动被当成「对得上」，正是本仓库反复踩的坑。
  *
@@ -164,7 +164,7 @@ export function tableRowCounts(text) {
   return blocks.map((block) => block.filter((line) => !/^\|[\s:|-]+\|$/u.test(line)).length - 1)
 }
 
-/** 数 `NOTICE` 的顶层编号章数（`## 一、`…`## 十三、`，「一之一」不计）。 */
+/** 数 `THIRD-PARTY.md` 的顶层编号章数（`## 一、`…`## 十三、`）。 */
 export function noticeChapterCount(text) {
   const numbers = []
   for (const line of text.split('\n')) {
@@ -247,11 +247,11 @@ function collectFacts(docs, defaultsKeys) {
   }
   facts.noticeChapters = {
     actual: noticeChapterCount(docs.notice).count,
-    source: '`NOTICE` 顶层编号章数',
+    source: '`THIRD-PARTY.md` 顶层编号章数',
   }
   facts.artifactChecks = { actual: rowsIn(/^### 15\.6/u, '### 15.7'), source: '15.6 表行数' }
 
-  // 交叉验证用：6.2 与 NOTICE 第三章必须是同一个数（两处各写一份清单）
+  // 交叉验证用：6.2 与 THIRD-PARTY.md 第三章必须是同一个数（两处各写一份清单）
   facts.extToolsNotice = {
     actual: (() => {
       const body = sectionOf(docs.notice, /^## 三、/u)
@@ -259,7 +259,7 @@ function collectFacts(docs, defaultsKeys) {
       const section = body.split('## 四、')[0]
       return tableRowCounts(section)[0] ?? null
     })(),
-    source: '`NOTICE` 第三章表行数',
+    source: '`THIRD-PARTY.md` 第三章表行数',
   }
   facts.configRows = { actual: configRows, source: '9.2 首表行数' }
 
@@ -307,7 +307,7 @@ export function parseClaims(body, lang) {
     take('subcommandFamilies', /(\d+) 个子命令族（10\.1）/u)
     take('highlights', /([一二三四五六七八九十]+)条亮点/u, (m) => parseZhNumber(m[1]))
     take('chapter5Sections', /第 5 章 (\d+) 节/u)
-    take('noticeChapters', /`NOTICE` ([一二三四五六七八九十]+)节/u, (m) => parseZhNumber(m[1]))
+    take('noticeChapters', /`THIRD-PARTY\.md` ([一二三四五六七八九十]+)节/u, (m) => parseZhNumber(m[1]))
     take('artifactChecks', /校验项数（15\.6）按实测 (\d+) 项/u)
   } else {
     take('configKeys', /(\d+) configuration keys \(9\.2\)/u)
@@ -316,7 +316,7 @@ export function parseClaims(body, lang) {
     take('subcommandFamilies', /(\d+) subcommand families \(10\.1\)/u)
     take('highlights', /All ([\w-]+) highlights/u, (m) => parseEnNumber(m[1]))
     take('chapter5Sections', /Chapter 5, ([\w-]+) sections/u, (m) => parseEnNumber(m[1]))
-    take('noticeChapters', /the ([\w-]+) sections of `?NOTICE`?/u, (m) => parseEnNumber(m[1]))
+    take('noticeChapters', /the ([\w-]+) sections of `?THIRD-PARTY\.md`?/u, (m) => parseEnNumber(m[1]))
     take('artifactChecks', /check counts \(15\.6\) distinguish the measured (\d+)/u)
   }
 
@@ -344,7 +344,7 @@ export async function checkAppendix(root) {
   const docs = {
     zh: read('README.md'),
     en: read('README_EN.md'),
-    notice: read('NOTICE'),
+    notice: read('THIRD-PARTY.md'),
   }
 
   const zhBody = sectionOf(docs.zh, /^## 附录 C/u)
@@ -390,14 +390,14 @@ export async function checkAppendix(root) {
   if (facts.extTools.actual !== null && facts.extToolsNotice.actual !== null
     && facts.extTools.actual !== facts.extToolsNotice.actual) {
     problems.push(
-      `6.2 表有 ${facts.extTools.actual} 行，而 NOTICE 第三章有 ${facts.extToolsNotice.actual} 行 —— 两张清单需要同步`,
+      `6.2 表有 ${facts.extTools.actual} 行，而 THIRD-PARTY.md 第三章有 ${facts.extToolsNotice.actual} 行 —— 两张清单需要同步`,
     )
   }
 
-  // 3) NOTICE 章号必须从 1 起连续，「十三节」这种说法才有意义
+  // 3) THIRD-PARTY.md 章号必须从 1 起连续，「十三节」这种说法才有意义
   const notice = noticeChapterCount(docs.notice)
   if (notice.contiguous !== notice.count) {
-    problems.push(`NOTICE 章号不连续：从 1 起只连续到 ${notice.contiguous}，共 ${notice.count} 章`)
+    problems.push(`THIRD-PARTY.md 章号不连续：从 1 起只连续到 ${notice.contiguous}，共 ${notice.count} 章`)
   }
 
   // 4) 两版逐项相同

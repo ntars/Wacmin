@@ -17,7 +17,7 @@
  *
  * 只测「文档写错」是不够的：真正的日常场景是**表格加了一行而附录 C 没跟**
  * （W-03 那 4 处缺陷就是这么来的）。所以另有一组用例改的是表格、代码常量
- * 与 `NOTICE`，附录 C 一个字不动，看守卫能否发现。
+ * 与 `THIRD-PARTY.md`，附录 C 一个字不动，看守卫能否发现。
  */
 
 import { test, describe } from 'node:test'
@@ -45,12 +45,12 @@ const SCRIPT = join(HERE, 'doc-counts.mjs')
 /**
  * 造一份可跑的临时仓库根。
  *
- * 只拷守卫真正需要的东西：两份 README、`NOTICE`、以及 `DEFAULTS` 所在的
+ * 只拷守卫真正需要的东西：两份 README、`THIRD-PARTY.md`、以及 `DEFAULTS` 所在的
  * 那四个源文件。整仓拷贝会让这个测试从 1 秒变成几十秒，而守卫并不读别的。
  */
 function makeRoot() {
   const root = mkdtempSync(join(tmpdir(), 'appendix-guard-'))
-  for (const name of ['README.md', 'README_EN.md', 'NOTICE']) {
+  for (const name of ['README.md', 'README_EN.md', 'THIRD-PARTY.md']) {
     cpSync(join(REPO, name), join(root, name))
   }
   for (const rel of [
@@ -210,7 +210,7 @@ describe('parseClaims', () => {
       '| 2 | x | 已补全。39 个配置项全表（9.2）、13 个环境变量全表（9.3）、18 项外部工具七要素表（6.2）、6 个子命令族（10.1） |',
       '| 3 | x | 二十五条亮点均含五段 |',
       '| 4 | x | 第 5 章 11 节 |',
-      '| 5 | x | 第 6 章 + `NOTICE` 十三节 |',
+      '| 5 | x | 第 6 章 + `THIRD-PARTY.md` 十三节 |',
       '| 6 | x | 校验项数（15.6）按实测 11 项 / 10 项区分 |',
     ].join('\n')
     const { claims, missing } = parseClaims(body, 'zh')
@@ -232,7 +232,7 @@ describe('parseClaims', () => {
       '| 2 | x | Full table of 37 configuration keys (9.2), 13 environment variables (9.3), 18 external tools with all seven attributes (6.2), 6 subcommand families (10.1) |',
       '| 3 | x | All twenty-five highlights |',
       '| 4 | x | Chapter 5, eleven sections |',
-      '| 5 | x | Chapter 6 plus the thirteen sections of `NOTICE` |',
+      '| 5 | x | Chapter 6 plus the thirteen sections of `THIRD-PARTY.md` |',
       '| 6 | x | check counts (15.6) distinguish the measured 11 from 10 |',
     ].join('\n')
     const { claims, missing } = parseClaims(body, 'en')
@@ -264,7 +264,7 @@ describe('附录 C 的 8 个数字，逐个篡改都必须被抓到', () => {
     { key: '子命令族', from: '6 个子命令族（10.1）', to: '10 个子命令族（10.1）', expect: /写 10 子命令族数，实际 6/u },
     { key: '亮点', from: '二十五条亮点', to: '二十条亮点', expect: /写 20 亮点条数，实际 25/u },
     { key: '第 5 章节', from: '第 5 章 11 节', to: '第 5 章 9 节', expect: /写 9 第 5 章节数，实际 11/u },
-    { key: 'NOTICE 章', from: '`NOTICE` 十三节', to: '`NOTICE` 十二节', expect: /写 12 NOTICE 章数，实际 13/u },
+    { key: 'THIRD-PARTY.md 章', from: '`THIRD-PARTY.md` 十三节', to: '`THIRD-PARTY.md` 十二节', expect: /写 12 THIRD-PARTY.md 章数，实际 13/u },
     { key: '校验项', from: '按实测 11 项', to: '按实测 9 项', expect: /写 9 产物校验项数，实际 11/u },
   ]
 
@@ -344,22 +344,22 @@ describe('真源变化时必须发现（附录 C 一个字不动）', () => {
     }
   })
 
-  test('NOTICE 第三章加一行 → 与 6.2 分叉', () => {
+  test('THIRD-PARTY.md 第三章加一行 → 与 6.2 分叉', () => {
     const root = makeRoot()
     try {
-      const { status, problems } = withEdit(root, 'NOTICE', (text) => {
+      const { status, problems } = withEdit(root, 'THIRD-PARTY.md', (text) => {
         const lines = text.split('\n')
         const start = lines.findIndex((line) => line.startsWith('## 三、'))
         const end = lines.findIndex((line) => line.startsWith('## 四、'))
         let last = -1
         for (let i = start; i < end; i += 1) if (lines[i].startsWith('|')) last = i
-        assert.notEqual(last, -1, 'NOTICE 第三章表格没找到，测试本身失效')
+        assert.notEqual(last, -1, 'THIRD-PARTY.md 第三章表格没找到，测试本身失效')
         lines.splice(last + 1, 0, '| ProbeTool | 1.0 | Probe | MIT | — | 探测 | 否 |')
         return lines.join('\n')
       })
       assert.equal(status, 1)
-      assert.ok(problems.some((problem) => /NOTICE 第三章有 19 行/u.test(problem)),
-        `应报 NOTICE 与 6.2 分叉，实际：${JSON.stringify(problems)}`)
+      assert.ok(problems.some((problem) => /THIRD-PARTY.md 第三章有 19 行/u.test(problem)),
+        `应报 THIRD-PARTY.md 与 6.2 分叉，实际：${JSON.stringify(problems)}`)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -458,7 +458,7 @@ describe('对真实仓库的断言', () => {
      * 这里不认任何具体数字，只认「检查通过」。
      *
      * 具体数字的真源是 README 的表格、`config.mjs` 的 `DEFAULTS` 与
-     * `NOTICE` 的章节；测试若把它们背下来，就等于在第三处又存一份 ——
+     * `THIRD-PARTY.md` 的章节；测试若把它们背下来，就等于在第三处又存一份 ——
      * 而「同一个数字存多处必然漂移」正是本文件所守的那条规矩。
      */
     const problems = await checkAppendix(REPO)

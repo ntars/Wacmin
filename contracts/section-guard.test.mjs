@@ -75,7 +75,7 @@ test('sectionNumber 把中文数字顶章也认出来（否则等于两边都没
   assert.equal(sectionNumber('十五、已知问题'), '15')
   assert.equal(sectionNumber('十六、更新日志'), '16')
   assert.equal(sectionNumber('五、目录'), '5')
-  assert.equal(sectionNumber('二十、NOTICE 开源合规声明'), '20')
+  assert.equal(sectionNumber('二十、THIRD-PARTY.md 开源合规声明'), '20')
 })
 
 test('sectionNumber 对「编号后面接了字母」返回 null', () => {

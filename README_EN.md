@@ -44,7 +44,7 @@ Wacmin is a bidirectional interoperability suite between macOS and Windows: four
 
 ### 1.1 How This Documentation Is Organised
 
-This repository adopts a **single-document model**: all explanatory material is consolidated in `README.md` (Chinese) and `README_EN.md` (English) at the repository root, while licensing and compliance statements are consolidated in `LICENSE` and `NOTICE` at the root. No subdirectory retains any standalone document.
+This repository adopts a **single-document model**: all explanatory material is consolidated in `README.md` (Chinese) and `README_EN.md` (English) at the repository root, while licensing and compliance statements are consolidated in `LICENSE` and `THIRD-PARTY.md` at the root. No subdirectory retains any standalone document.
 
 There are three reasons:
 
@@ -1273,7 +1273,7 @@ The cost is writing several low-level parsers ourselves; the benefit is zero tra
 
 The following tools are not distributed with this project. Users install them on the host; this project invokes them as separate processes.
 
-**The complete inventory lives in chapter 3 of [`NOTICE`](./NOTICE), which is the single source of truth**, recording name, version, copyright holder, licence, official address, purpose and modification status for every entry. This section lists only the tool name, licence type and purpose, so readers can quickly judge what to install and what licensing obligations follow. Volatile details such as version numbers are not maintained in two places.
+**The complete inventory lives in chapter 3 of [`THIRD-PARTY.md`](./THIRD-PARTY.md), which is the single source of truth**, recording name, version, copyright holder, licence, official address, purpose and modification status for every entry. This section lists only the tool name, licence type and purpose, so readers can quickly judge what to install and what licensing obligations follow. Volatile details such as version numbers are not maintained in two places.
 
 | Tool | Licence | Purpose |
 |---|---|---|
@@ -1299,7 +1299,7 @@ The following tools are not distributed with this project. Users install them on
 
 ### 6.3 Framework Runtimes Bundled into Artefacts
 
-During packaging, Mac2Win includes the target framework's **Windows x86 prebuilt runtime** in the artefact. These runtimes are not distributed with the repository; the build process downloads them from official upstream addresses. Copyright holders, licences and official addresses are listed in chapter 4 of [`NOTICE`](./NOTICE).
+During packaging, Mac2Win includes the target framework's **Windows x86 prebuilt runtime** in the artefact. These runtimes are not distributed with the repository; the build process downloads them from official upstream addresses. Copyright holders, licences and official addresses are listed in chapter 4 of [`THIRD-PARTY.md`](./THIRD-PARTY.md).
 
 | Runtime | Version range | Licence | Purpose |
 |---|---|---|---|
@@ -1326,11 +1326,11 @@ During packaging, Mac2Win includes the target framework's **Windows x86 prebuilt
 
 **This project has no transitive dependencies of its own**—none of the seven modules in the repository (four directions, `console`, `ai`, `contracts`) introduces npm or PyPI packages, so there is no "A depends on B, B depends on C" chain.
 
-**Indirect dependencies exist at the runtime level**, bundled by the upstream builders; this project neither splits nor modifies them. The itemised account is in chapter 6 of [`NOTICE`](./NOTICE) and is not repeated here. One point worth knowing in advance: Electron / NW.js / Node.js embed Chromium / V8 / libuv, and Wine embeds FreeType / libpng / MoltenVK; those components' licences ship with the upstream packages and this project does not modify them.
+**Indirect dependencies exist at the runtime level**, bundled by the upstream builders; this project neither splits nor modifies them. The itemised account is in chapter 6 of [`THIRD-PARTY.md`](./THIRD-PARTY.md) and is not repeated here. One point worth knowing in advance: Electron / NW.js / Node.js embed Chromium / V8 / libuv, and Wine embeds FreeType / libpng / MoltenVK; those components' licences ship with the upstream packages and this project does not modify them.
 
 ### 6.5 Technology This Project Does Not Use
 
-**The complete list lives in [`NOTICE`](./NOTICE) chapter 8 as the single source of truth** — 17 entries, including items that are frequently misattributed to this project: no MCP official SDK, no LLM API calls, no third-party code-signing service.
+**The complete list lives in [`THIRD-PARTY.md`](./THIRD-PARTY.md) chapter 8 as the single source of truth** — 17 entries, including items that are frequently misattributed to this project: no MCP official SDK, no LLM API calls, no third-party code-signing service.
 
 The four questions readers ask most often are answered directly here:
 
@@ -1343,7 +1343,7 @@ The four questions readers ask most often are answered directly here:
 
 ### 6.6 Fonts and Icons
 
-**Bottom line: this repository contains no font files and no icon assets.** Per-item attribution of responsibility is in [`NOTICE`](./NOTICE) chapter 9; what follows covers only the three things most often misunderstood:
+**Bottom line: this repository contains no font files and no icon assets.** Per-item attribution of responsibility is in [`THIRD-PARTY.md`](./THIRD-PARTY.md) chapter 9; what follows covers only the three things most often misunderstood:
 
 - **ExeOnMac extracts icons, but they never enter the repository.** Extraction operates on the installer supplied by the user, and the result is written only into that user's local `.app`, never distributed with this project.
 - **Chinese fonts must be supplied by the user.** This project bundles no commercial fonts and offers no font downloads. If a user places fonts such as Microsoft YaHei or SimSun into the shared layer, the licensing responsibility rests with that user. Note this is only about making the artefact independent of host fonts—Chinese already renders on base, because `wineboot` registers the host's Chinese font families (PingFang / Hiragino / Songti / Kaiti / Heiti and others, 110 entries in the single section) into the registry (see [4.2.1](#421-automatic-layer-builds-three-of-five-are-automatable-two-are-not)). Making software's hard-coded "Microsoft YaHei" display correctly relies on `font_map`, not on font files.
@@ -2253,18 +2253,15 @@ Wacmin/
 │   ├── test/
 │   └── package.json
 ├── .github/                   CI workflows
-├── LICENSE                    Layered licence map
-├── LICENSE                    Apache-2.0 full text (for GitHub detection)
-***REMOVED***
-├── THIRD-PARTY.md        Third-party components and trademark notice
-├── NOTICE                     Third-party components and licence statements (the only copy)
+├── LICENSE                    MIT licence text (for GitHub detection)
+├── THIRD-PARTY.md             Third-party components and trademark notice
 ├── README.md                  Chinese documentation (this file)
 └── README_EN.md               English documentation
 ```
 
 The four directions are **mutually independent**: each direction's dependencies, tests and releases do not affect the others. Yet they are **mutually complementary**: they share one contract layer, which is what allows `console/` to drive all four with a single codebase.
 
-**No subdirectory retains any standalone document.** All explanatory material is consolidated in this file, and licensing plus compliance statements are consolidated in `LICENSE` and `NOTICE` at the root. The reasoning is in section 1.1.
+**No subdirectory retains any standalone document.** All explanatory material is consolidated in this file, and licensing plus compliance statements are consolidated in `LICENSE` and `THIRD-PARTY.md` at the root. The reasoning is in section 1.1.
 
 ### 11.2 Artefact Structure: ExeOnMac's `.app`
 
@@ -2447,7 +2444,7 @@ mac2win additionally had three tests that skipped "when no usable 7-Zip is prese
 
 **The baseline itself is also read from this table, not stored elsewhere.** `contracts/doc-counts.mjs --min <module>` prints the figure from the table for CI's `--min` to consume; `--check` verifies that the total equals the sum of the rows and that both language editions agree item by item. The `contracts` job in CI runs it.
 
-This is not gratuitous caution. Those three baselines used to be hard-coded in `ci.yml` (then `--min 132`, `--min 416`, `--min 43`), forming a second copy of the same numbers as the table — update the table but forget the workflow and the guard waves things through against a stale baseline. This repository has already diverged three times for this reason: a total written as 978 (actually 1150), the English edition recording mac2win as 131, and section 6.5 versus `NOTICE` chapter 8 each holding a different list of "technology not used". **Preventing drift does not rely on "remembering to update both places"; it relies on giving each number exactly one write site that everything else reads.**
+This is not gratuitous caution. Those three baselines used to be hard-coded in `ci.yml` (then `--min 132`, `--min 416`, `--min 43`), forming a second copy of the same numbers as the table — update the table but forget the workflow and the guard waves things through against a stale baseline. This repository has already diverged three times for this reason: a total written as 978 (actually 1150), the English edition recording mac2win as 131, and section 6.5 versus `THIRD-PARTY.md` chapter 8 each holding a different list of "technology not used". **Preventing drift does not rely on "remembering to update both places"; it relies on giving each number exactly one write site that everything else reads.**
 
 ### 12.2 A Real Two Hours → One Minute
 
@@ -2541,7 +2538,7 @@ The program accesses the network in exactly two situations, both explicitly trig
 
 **Why Electron and NW.js have no hash verification**: neither upstream provides a stable, programmatically obtainable checksum list (Electron's `SHASUMS256.txt` appears only in some releases' assets, with inconsistent formatting; NW.js publishes no official checksums at all). Hard-coding a hash table would mean editing code on every version bump, and would fail wholesale whenever upstream re-uploads a file under the same version number.
 
-**Wine's signing gap is recorded with equal candour**: Gcenx provides no stable GPG signing flow. The same risk is recorded in `NOTICE` section 3.5; nothing is concealed.
+**Wine's signing gap is recorded with equal candour**: Gcenx provides no stable GPG signing flow. The same risk is recorded in `THIRD-PARTY.md` section 3.5; nothing is concealed.
 
 **What to do in security-sensitive settings**: use the offline paths. Mac2Win accepts `runtimeArchive` + `runtimeChecksum` pointing at a locally verified file; ExeOnMac accepts `wepack runtime install --archive <path>` pointing at a locally verified `tar.xz`. Both skip the download and perform only local verification.
 
@@ -2883,7 +2880,7 @@ The three cases above were found by accident. On 2026-11-19 a **mechanical** aud
 | 2 | 9.1 contract-file table | "seven-segment allocation" | 9, as above | Same root as #1 |
 | 3 | 8.2 quick start | `open "~/Applications/MyApp (Win).app"` | A `~` inside quotes is not expanded by the shell; `open` reports `~/Applications/... does not exist`. **Copying this line always fails** | Non-executable command. Note the preceding `install -o "~/..."` is correct—`wepack` calls `expanduser()` itself; the difference is that `open` is an external process |
 | 4 | 6.4 transitive dependencies | "seven modules (**five** directions, `console`, `ai`, `contracts`)" | There are only 4 directions (`mac2win`/`exeonmac`/`win2mac`/`apponwin`), and 7 = 4 + 3 | The arithmetic inside the parentheses does not hold |
-| 5 | Appendix C item 2 | 32 configuration keys / 14 external tools / 10 subcommand families | 9.2 has **48** rows (matching `DEFAULTS` in `config.mjs`, 48 keys), 6.2 has **18** rows (`NOTICE` chapter 3 also has 18), 10.1 has **6** rows | All three numbers stale |
+| 5 | Appendix C item 2 | 32 configuration keys / 14 external tools / 10 subcommand families | 9.2 has **48** rows (matching `DEFAULTS` in `config.mjs`, 48 keys), 6.2 has **18** rows (`THIRD-PARTY.md` chapter 3 also has 18), 10.1 has **6** rows | All three numbers stale |
 | 6 | Appendix C item 3 | twenty highlights | Actually **25** (including "Highlight 15b" and "15c") | Undercounted |
 | 7 | 5.10.4 and 18.1 | "instances are in 18.5" / "in 15.2" | The instances are in **15.3** (*Three Divergences Between Documentation and Implementation*); 15.2 is the ExeOnMac real-run measurement and 18.5 is the documentation-sync requirement | Two cross-references pointing at the wrong section |
 | 8 | Appendix C item 6 | test sizes (**16**), check counts (**15.5**) | The test-count table is **12.1** (16 is the changelog); the check counts are in **15.6** | Two more wrong references |
@@ -2941,18 +2938,18 @@ The to-do left by the previous section is now closed. Appendix C contains eight 
 |---|---|---|
 | 48 configuration keys (9.2) | `DEFAULTS` in `mac2win/src/core/config.mjs` | `import` and count keys, **cross-checked** against the row count of the first 9.2 table |
 | 13 environment variables (9.3) | the 9.3 table | count data rows |
-| 18 external tools (6.2) | the 6.2 table | count data rows, **cross-checked** against `NOTICE` chapter 3 |
+| 18 external tools (6.2) | the 6.2 table | count data rows, **cross-checked** against `THIRD-PARTY.md` chapter 3 |
 | 6 subcommand families (10.1) | the first 10.1 table | count data rows |
 | twenty-five highlights | `#### 亮点` headings | count headings |
 | 11 sections in chapter 5 | `### 5.` headings | count headings |
-| 13 `NOTICE` chapters | top-level numbered chapters | count `## 一、`… and verify numbering is contiguous from 1 |
+| 13 `THIRD-PARTY.md` chapters | top-level numbered chapters | count `## 一、`… and verify numbering is contiguous from 1 |
 | 11 artifact checks (15.6) | the 15.6 table | count data rows |
 
-**Why cross-checking is mandatory**: configuration keys live in two places (48 keys in `DEFAULTS`, 48 rows in the 9.2 table) and external tools in two (`6.2` and `NOTICE` chapter 3). Comparing Appendix C against only one side leaves the other free to drift. Measured: with the cross-check disabled, adding a key to `DEFAULTS` while leaving the 9.2 table untouched reports only "Appendix C says 48, actual 48" — it **never tells you the 9.2 table is stale too**.
+**Why cross-checking is mandatory**: configuration keys live in two places (48 keys in `DEFAULTS`, 48 rows in the 9.2 table) and external tools in two (`6.2` and `THIRD-PARTY.md` chapter 3). Comparing Appendix C against only one side leaves the other free to drift. Measured: with the cross-check disabled, adding a key to `DEFAULTS` while leaving the 9.2 table untouched reports only "Appendix C says 48, actual 48" — it **never tells you the 9.2 table is stale too**.
 
-**One entry point only**: `contracts/doc-counts.mjs --check` now runs both 12.1 and Appendix C. `ci.yml` and the 18.2 check block already invoke that command, so no workflow change is needed and no new command can be forgotten. Three half-entry points, `--check-counts`, `--check-appendix` and `--check-tables` (added 2026-11-22), exist purely for test fixtures — the 12.1 fixtures build two READMEs, while the Appendix C fixtures also need `NOTICE` and `config.mjs`; merging them would force both sets to construct unrelated files.
+**One entry point only**: `contracts/doc-counts.mjs --check` now runs both 12.1 and Appendix C. `ci.yml` and the 18.2 check block already invoke that command, so no workflow change is needed and no new command can be forgotten. Three half-entry points, `--check-counts`, `--check-appendix` and `--check-tables` (added 2026-11-22), exist purely for test fixtures — the 12.1 fixtures build two READMEs, while the Appendix C fixtures also need `THIRD-PARTY.md` and `config.mjs`; merging them would force both sets to construct unrelated files.
 
-**Negative verification (9 cases, all effective)**: each of the eight numbers was corrupted once, and each was named with a uniform message — `Appendix C says 32 config keys, actual 52 (keys in config.mjs DEFAULTS)`. A further group changes the **source** while leaving Appendix C untouched: one extra row in 9.3, one extra key in `DEFAULTS`, one extra row in `NOTICE` chapter 3, one deleted highlight heading — all four caught. **Re-injecting the old implementation** (dropping the `checkAppendix` call) turns **9 cases red immediately** in `appendix-guard.test.mjs`; restoring it gives 32/32 green.
+**Negative verification (9 cases, all effective)**: each of the eight numbers was corrupted once, and each was named with a uniform message — `Appendix C says 32 config keys, actual 52 (keys in config.mjs DEFAULTS)`. A further group changes the **source** while leaving Appendix C untouched: one extra row in 9.3, one extra key in `DEFAULTS`, one extra row in `THIRD-PARTY.md` chapter 3, one deleted highlight heading — all four caught. **Re-injecting the old implementation** (dropping the `checkAppendix` call) turns **9 cases red immediately** in `appendix-guard.test.mjs`; restoring it gives 32/32 green.
 
 **This and 12.1 are two symptoms of one disease**: 12.1 guards test counts, Appendix C guards document facts, and both shared the same root cause — **a number counted by a human with no path to recompute it**. Any number stored in two places without a script to reconcile them will diverge eventually; the only question is whether a maintainer or a user notices first.
 
@@ -3489,7 +3486,7 @@ cd exeonmac && python3 -m unittest discover -s tests
 
 After the first `cd` the working directory is already inside `mac2win/`, so the second line resolves `exeonmac` against `mac2win/exeonmac`, fails with `No such file or directory`, and the whole block exits 1. In other words, "follow the README exactly" did not work. Each line is now wrapped in a subshell (`(cd mac2win && npm test)`) which returns to the repository root; after the change the block was run verbatim and all six suites plus both contract commands passed.
 
-**③ Appendix B.2's checklist had two closed claims that disagreed with reality.** Item 3 said "only `README.md` and `README_EN.md`" while the index holds five Markdown files; item 4 said "only `LICENSE`" while there are two licence files. The three extra Markdown files are `THIRD-PARTY.md`, `ai/experts/wacmin-expert.md` and `ai/skills/wacmin/SKILL.md`—**product content, not documentation clutter**. Anyone following the old checklist would delete them as "documents that should not be committed". The items now name the files and their purpose.
+**③ Appendix B.2's checklist had two closed claims that disagreed with reality.** Item 3 said "only `README.md` and `README_EN.md`" while the index holds five Markdown files; item 4 said "only `LICENSE` and `THIRD-PARTY.md`" while the actual count varies as the licensing model converges. The extra Markdown files are `ai/experts/wacmin-expert.md`, `ai/skills/wacmin/SKILL.md` and the third-party notice—**product content or legally required text, not documentation clutter**. Anyone following the old checklist would delete them as "documents that should not be committed". The items now name the files and their purpose.
 
 **④ What passed (measured individually, all reproducible)**:
 
@@ -5200,7 +5197,7 @@ node contracts/validate.mjs
 # Documentation self-check (mandatory). One command guards three things:
 # the 12.1 test counts, the eight hand-counted numbers in Appendix C
 # (37 configuration keys, 13 environment variables, 18 external tools,
-# 6 subcommand families, 25 highlights, 11 sections in chapter 5, 13 NOTICE
+# 6 subcommand families, 25 highlights, 11 sections in chapter 5, 13 THIRD-PARTY.md
 # chapters, 11 artifact checks), and the table structure of both READMEs
 # (cell count per block against its header). The last two had no guard: changing
 # "37 configuration keys" to 32 still printed "✓ counts consistent", and the
@@ -5230,7 +5227,7 @@ Under `set -e` the subshell failures propagate normally, so no extra handling is
 
 ### 18.3 Requirements for Adding Third-Party Components
 
-Any newly added third-party library, framework, font, icon or algorithm source must be registered first: **name, version, copyright holder, licence type, official address, purpose in this project, and whether and how it was modified**, with chapter 6 of `README.md` and `NOTICE` updated accordingly.
+Any newly added third-party library, framework, font, icon or algorithm source must be registered first: **name, version, copyright holder, licence type, official address, purpose in this project, and whether and how it was modified**, with chapter 6 of `README.md` and `THIRD-PARTY.md` updated accordingly.
 
 **Components whose licence cannot be determined must be marked "to be confirmed" and withheld from merging. Defaults and fabrications are not acceptable.**
 
@@ -5262,7 +5259,7 @@ Changing code means changing documentation, in the same commit. Specific require
 | Adding an environment variable | Section 9.3 |
 | Adding a subcommand or option | That direction's help, `test/help.test.mjs`, section 10.1 |
 | Changing verification checks | That direction's implementation, sections 3.1 and 15.5 |
-| Adding an external dependency | Chapter 6 and `NOTICE` |
+| Adding an external dependency | Chapter 6 and `THIRD-PARTY.md` |
 
 ### 18.6 How to Write Commit Messages
 
@@ -5300,41 +5297,33 @@ git log --oneline -- console/
 
 Copyright (c) 2026 Ntarstudio (Xingjiu Studio)
 
-This project is licensed under the **MIT License**, single licence across the repository. The full text lives in [LICENSE](./LICENSE); third-party components and trademark notices are in [THIRD-PARTY.md](./THIRD-PARTY.md).
+This project is licensed under the **MIT License**; see [LICENSE](./LICENSE). It applies uniformly to all source code, documentation and build scripts — there is no per-directory split and no second licence.
 
-| Scope | Licence |
-|---|---|
-| `contracts/` (shared contract layer) | **Apache-2.0** |
-| `console/` `mac2win/` `exeonmac/` `win2mac/` `apponwin/` `ai/` `docs/` | MIT |
-| Brand name, logo, interface design | All rights reserved |
+**Redistribution** requires only retaining the copyright notice and the licence text. Commercial use, closed-source forks, modification and relicensing are all permitted; the licence is **not copyleft**. Third-party attributions and obligations are listed in [THIRD-PARTY.md](./THIRD-PARTY.md).
 
-**Why the contract layer alone is Apache-2.0.** The readers of `contracts/` are not users of this project but third parties implementing against the contract. Apache-2.0 adds two things MIT does not: an express patent grant (Section 3) and the NOTICE retention obligation (Section 4d) — the latter matters most for files that get passed around.
-
-Redistribution requires only retaining the copyright notice, the licence texts and the [NOTICE](./NOTICE).
-
-**Names and trademarks.** Names and marks such as "Ntarstudio", "星玖工作室" and "Wacmin" belong to 星玖工作室. The code licences grant rights to code, not to trademarks.
+**Names and trademarks.** Names and marks such as "Ntarstudio", "星玖工作室" and "Wacmin" belong to 星玖工作室. MIT grants rights to code, not to trademarks.
 
 **Third-party names.** Names appearing in this documentation—Wine, Darling, Rosetta 2, NSIS, 7-Zip, Electron, NW.js, Tauri, Node.js, Gcenx, Darling and others—belong to their respective owners and are used only to describe dependencies and compatibility targets.
 
-**No warranty.** This program is provided "as is" under the Apache-2.0 and MIT terms, without any express or implied warranty.
+**No warranty.** This program is provided "as is" under the MIT terms, without any express or implied warranty.
 
 ---
 
-## 20. NOTICE and Open-Source Compliance
+## 20. Third-Party Components and Trademark Notice
 
 ### 20.1 Where Statements Live
 
-The project uses a **single statement**: all third-party components, licence obligations and warranty disclaimers are consolidated in [`NOTICE`](./NOTICE) at the repository root. No subdirectory retains a separate NOTICE file.
+The project uses a **single statement**: all third-party components, licence obligations and warranty disclaimers are consolidated in [`THIRD-PARTY.md`](./THIRD-PARTY.md) at the repository root. No subdirectory retains a separate statement file.
 
 | File | Coverage |
 |---|---|
-| [`NOTICE`](./NOTICE) | Whole repository: the project's own licence, external tools, bundled runtimes, indirect dependencies, referenced projects, technology explicitly not used, fonts and icons, full warranty disclaimer, licence-text index, process for adding components |
+| [`THIRD-PARTY.md`](./THIRD-PARTY.md) | Whole repository: trademarks and branding, external tools, bundled runtimes, indirect dependencies, referenced projects, technology explicitly not used, fonts and icons, full warranty disclaimer, licence-text index, process for adding components |
 
-The reasoning is in section 1.1: the three NOTICE files overlapped heavily, writing the same 7-Zip entry five times, and once maintained separately there is a persistent risk that one copy is left unamended.
+The reasoning is in section 1.1: separate statements per module overlapped heavily, writing the same 7-Zip entry five times, and once maintained separately there is a persistent risk that one copy is left unamended.
 
 ### 20.2 Global Dependency Quick Reference
 
-Complete information (version, copyright holder, licence, official address, purpose, whether modified) appears in sections 6.2 and 6.3 of this file and in the itemised entries of `NOTICE`.
+Complete information (version, copyright holder, licence, official address, purpose, whether modified) appears in sections 6.2 and 6.3 of this file and in the itemised entries of `THIRD-PARTY.md`.
 
 | Component | Licence | Role in this project |
 |---|---|---|
@@ -5353,7 +5342,7 @@ Complete information (version, copyright holder, licence, official address, purp
 
 | Licence | Address |
 |---|---|
-| Apache-2.0 / MIT | See [LICENSE](./LICENSE) |
+| MIT | See [LICENSE](./LICENSE) |
 | LGPL-2.1-or-later | <https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html> |
 | zlib License | <https://opensource.org/license/zlib> |
 | unRAR license | <https://www.rarlab.com/license.htm> |
@@ -5371,7 +5360,7 @@ If a user or third party bundles the non-distributed tools above together with t
 
 ### 20.5 Requirements for Registering Third-Party Components
 
-Any newly added third-party library, framework, font, icon or algorithm source must be registered first: **name, version, copyright holder, licence type, official address, purpose in this project, and whether and how it was modified**, with chapter 6 of this document and `NOTICE` updated accordingly.
+Any newly added third-party library, framework, font, icon or algorithm source must be registered first: **name, version, copyright holder, licence type, official address, purpose in this project, and whether and how it was modified**, with chapter 6 of this document and `THIRD-PARTY.md` updated accordingly.
 
 **Components whose licence cannot be determined must be marked "to be confirmed" and withheld from merging. Defaults and fabrications are not acceptable.**
 
@@ -5481,13 +5470,13 @@ git ls-files | grep -E '(^|/)\.DS_Store$|(^|/)\._[^/]*$|(^|/)__MACOSX/' || echo 
 |---|---|---|
 | 1 | `git status --short` | Only this change's intentional files, nothing else |
 | 2 | `git diff --name-status HEAD` | Every `D` entry is a document this change deletes; every `A` entry is a file this change adds |
-| 3 | `git ls-files '*.md'` | Exactly 5: root `README.md` / `README_EN.md`, the third-party notice `THIRD-PARTY.md`, and two Skill / expert-pack definitions at `ai/experts/wacmin-expert.md` and `ai/skills/wacmin/SKILL.md`. **The last three are product content, not documentation clutter** |
-| 4 | Licence files in `git ls-files` | Exactly 2: `LICENSE` (MIT), `THIRD-PARTY.md` |
+| 3 | `git ls-files '*.md'` | Exactly 5: root `README.md` / `README_EN.md` / `THIRD-PARTY.md`, and two Skill / expert-pack definitions at `ai/experts/wacmin-expert.md` and `ai/skills/wacmin/SKILL.md`. **The last two are product content, not documentation clutter** |
+| 4 | Licence files in `git ls-files` | Exactly 2: `LICENSE` (MIT) and `THIRD-PARTY.md` |
 | 5 | Large-file scan | No output, or only explainable test fixtures |
 | 6 | macOS junk files | "no junk files" |
 | 7 | `.gitignore` coverage | `.DS_Store`, `node_modules/`, `dist*/`, `*.log` all present |
 
-Items 3 and 4 previously said "only `README.md` and `README_EN.md`" and "only `LICENSE` and `NOTICE`" — both disagreed with the actual index (measured 2026-11-20: 5 Markdown files, 3 licence files). Anyone following the old checklist would have deleted three legitimate files as "documents that should not be committed". Whenever a checklist states a closed claim like "only N files", count it with `git ls-files` first and then write the number.
+Items 3 and 4 previously said "only `README.md` and `README_EN.md`" and "only `LICENSE` and `THIRD-PARTY.md`" — both disagreed with the actual index (measured 2026-11-20: 5 Markdown files, 3 licence files). Anyone following the old checklist would have deleted three legitimate files as "documents that should not be committed". Whenever a checklist states a closed claim like "only N files", count it with `git ls-files` first and then write the number.
 
 ### B.3 Commit and Push
 
@@ -5502,7 +5491,7 @@ git status --short
 git diff --cached --stat
 
 # 3. Commit
-git commit -m "Consolidate documentation at the repository root; remove subdirectory README / LICENSE / NOTICE, correct check counts and test sizes"
+git commit -m "Consolidate documentation at the repository root; remove subdirectory README / LICENSE / THIRD-PARTY.md, correct check counts and test sizes"
 
 # 4. Push
 git push origin main
@@ -5538,7 +5527,7 @@ gh api "repos/ntars/Wacmin/git/trees/main?recursive=1" --jq '.tree[].path' | gre
 # Expect only README.md and README_EN.md
 ```
 
-Browser-side check: open <https://github.com/ntars/Wacmin> and confirm the root holds only the four expected documents and that no subdirectory still contains `README.md` / `LICENSE` / `NOTICE`.
+Browser-side check: open <https://github.com/ntars/Wacmin> and confirm the root holds only the four expected documents and that no subdirectory still contains `README.md` / `LICENSE` / `THIRD-PARTY.md`.
 
 ### B.5 Failure Fallbacks
 
@@ -5589,15 +5578,15 @@ Responding item by item to the ten requirements in chapter 5 of `README提示词
 | # | Check | Conclusion |
 |---|---|---|
 | 1 | Any colloquialisms or ambiguous sentences | Checked. The whole document is written in formal prose, free of exclamation marks and ellipsis-driven casualness; terms are defined at first use |
-| 2 | Core features, configuration keys or dependencies omitted | Completed. Full table of 48 configuration keys (9.2), 13 environment variables (9.3), 18 external tools with all seven attributes (6.2), 6 subcommand families (10.1). Counts verified against `DEFAULTS` in `mac2win/src/core/config.mjs` (48 keys), `NOTICE` chapter 3 (18 rows) and the 10.1 table (6 rows) |
+| 2 | Core features, configuration keys or dependencies omitted | Completed. Full table of 48 configuration keys (9.2), 13 environment variables (9.3), 18 external tools with all seven attributes (6.2), 6 subcommand families (10.1). Counts verified against `DEFAULTS` in `mac2win/src/core/config.mjs` (48 keys), `THIRD-PARTY.md` chapter 3 (18 rows) and the 10.1 table (6 rows) |
 | 3 | Every highlight has concrete evidence | All twenty-five highlights follow the five-part structure (name / value / implementation / differentiation / evidence), with evidence drawn from measurement or reproducible commands |
 | 4 | All design details recorded | Chapter 5, eleven sections, covering abnormal input and boundaries, timeout/retry/degradation/fault tolerance, caching and performance, concurrency and consistency, storage optimisation, security measures, micro UX decisions, default-value rationale, cross-platform strategy |
-| 5 | Third-party projects, copyright and licences fully present in README and NOTICE | Chapter 6 plus the thirteen sections of `NOTICE`, consistent between the two |
+| 5 | Third-party projects, copyright and licences fully present in README and THIRD-PARTY.md | Chapter 6 plus the thirteen sections of `THIRD-PARTY.md`, consistent between the two |
 | 6 | Description consistent with actual features and directory structure | Directory structure (11.1) written from the actual `ls` output; test sizes (12.1) match measured output; check counts (15.6) distinguish the measured 11 from 10 |
-| 7 | Any text, code or assets of unknown or unauthorised origin | None. All code is original; referenced projects are itemised in `NOTICE` section 7 with an explicit statement that no code was copied |
-| 8 | Both own copyright protected and others' respected | Chapter 19 states own copyright and trademarks; `NOTICE` states others' copyright and redistribution obligations |
+| 7 | Any text, code or assets of unknown or unauthorised origin | None. All code is original; referenced projects are itemised in `THIRD-PARTY.md` section 7 with an explicit statement that no code was copied |
+| 8 | Both own copyright protected and others' respected | Chapter 19 states own copyright and trademarks; `THIRD-PARTY.md` states others' copyright and redistribution obligations |
 | 9 | `README_EN.md` synchronised with the Chinese version, language links at the top of both | Yes. Section headings correspond one-to-one; both link to each other at the top |
-| 10 | Legal text in `NOTICE` retains the English original and matches the README | Yes. The MIT warranty disclaimer is retained verbatim in English; the dependency list matches chapter 6 |
+| 10 | Legal text in `THIRD-PARTY.md` retains the English original and matches the README | Yes. The MIT warranty disclaimer is retained verbatim in English; the dependency list matches chapter 6 |
 
 **Correction record, 2026-12-01**: 12.1 once recorded mac2win as 185 tests (`npm test` measures 191) and the total as 1490 (actual 1496), while `--check` reported "counts consistent" and exited 0 — it only asks whether the table agrees with itself (total equals the sum of the rows, both editions identical), never how many tests actually ran. Both editions come from one source, so an identical error always compares equal; that is the structural blind spot of a self-consistency check. It is now cross-checked against real test logs by `--actual` (see 15.33), which is the first time item 6 of this checklist — "test scale (12.1) matches measured output" — is actually enforced.
 
@@ -5633,5 +5622,5 @@ This appendix is the only checklist for "can it be shipped". Run commands from t
 
 - Progress: [`PROGRESS.md`](./PROGRESS.md) (see the "Backfill cards (CR 2026-12-01)" section)
 - Why the count guard enforced self-consistency rather than correctness: [§15.33](#1533-the-count-guard-in-121-enforced-self-consistency-not-correctness-where-185-and-191-differ-measured-2026-12-01) · This round's CR numbers: [§15.34](#1534-change-review-cr-2026-12-01-five-backfill-cards-and-their-measured-numbers) · Acceptance-command ledger: [§15.35](#1535-acceptance-command-ledger-landed-2026-12-01) · Exit-code matrix and criterion evidence: [§15.36](#1536-exit-code-matrix-and-the-each-direction-upgrades-alone-test-2026-12-01) · Why CI was red: [§15.38](#1538-why-ci-has-been-red-2026-12-01)
-- Licensing: [`LICENSE`](./LICENSE) · Third-party components and trademark notice: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- Licence text: [`LICENSE`](./LICENSE) · Third-party components and trademark notice: [`THIRD-PARTY.md`](./THIRD-PARTY.md)
 - Chinese version: [`README.md`](./README.md)

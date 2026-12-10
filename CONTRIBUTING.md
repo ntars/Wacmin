@@ -56,7 +56,7 @@ subject 用祈使句，一行说清做了什么；需要解释原因时空一行
 - [ ] 本地执行 `npm test` 全部通过。
 - [ ] 文档随代码同步更新；README 中的数字已用仓库内脚本或命令复算过。
 - [ ] 未引入密钥、私钥、令牌或任何个人数据。
-- [ ] 新增第三方依赖时同步更新 `NOTICE`，并确认许可证与本仓库兼容。
+- [ ] 新增第三方依赖时同步更新 `THIRD-PARTY.md`，并确认许可证与本仓库兼容。
 - [ ] 描述中说明变更内容、原因与验证方式。
 
 ## 测试要求
@@ -101,11 +101,11 @@ node tools/acceptance-ledger.mjs --seal --confirm   # 重新封存（需人工�
 
 ## 许可证声明
 
-贡献内容默认遵循本项目许可证 MIT（SPDX: MIT），全文见 [LICENSE](./LICENSE)。本仓库为单一许可，不按目录分层。提交即表示你有权以该许可证授权你的贡献。
+贡献内容默认遵循本项目许可证 MIT（全文见 [LICENSE](./LICENSE)）。提交即表示你有权以该许可证授权你的贡献。
 
 ## 相关文件
 
 - 安全漏洞上报渠道：[`SECURITY.md`](./SECURITY.md)
-- 第三方依赖与版权边界：[`NOTICE`](./NOTICE)
-- 许可：[`LICENSE`](./LICENSE) · 第三方组件与商标声明：[`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- 第三方依赖与版权边界：[`THIRD-PARTY.md`](./THIRD-PARTY.md)
+- 许可全文：[`LICENSE`](./LICENSE)
 - 项目定位与实测数据：[`README.md`](./README.md)、[`README_EN.md`](./README_EN.md)

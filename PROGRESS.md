@@ -340,7 +340,7 @@ M0–M6 走完后回头复核，发现三处「报告说验过了」其实没验
 | T-FIX-02 | 诚实性组由三条假断言（`--help` + `fail:true`）改为真·缺工具路径；win2mac 引入 `unverified` | `contracts/acceptance.mjs`、`win2mac/src/core/{verify,report}.mjs`、`win2mac/bin/win2mac.mjs`、`win2mac/test/platform-branches.test.mjs`、`.github/workflows/ci.yml` | `node contracts/acceptance.mjs --honesty` 末行 **28/28 passed**；4 项 honesty 全 PASS 且退出码恰为 5 | ✅ 28/28（`--skip-exeonmac-tests` 27/27） |
 | T-FIX-03 | 计数守卫接上实跑数：`doc-counts.mjs --min <模块> --actual <日志>`，CI 同步 | `contracts/doc-counts.mjs`、`contracts/doc-counts.test.mjs`、`.github/workflows/ci.yml` | 相符打印数字退 0；不符退 1 报两个数与差值；日志缺汇总行退 1；新增 7 项测试 | ✅ 7/7 新增测试绿 |
 | T-FIX-04 | win2mac 非 macOS 装配仍报 `complete: true` 的诚实性缺口 | `win2mac/src/core/verify.mjs`、`win2mac/src/core/report.mjs`、`win2mac/bin/win2mac.mjs` | `PATH=''` 下 verify 真 `.app` → 退 5 且报告 `ok=false / exitCode=5 / W2M_2001` | ✅ 与 mac2win 缺 7-Zip 同形 |
-| T-FIX-05 | 附录 D 写死的旧数字（16/16）与工具数矛盾复核 | `README.md`、`README_EN.md` | 附录 D 3b 写真实 **24/24 · 27/27 · 28/28**；6.2 工具表 18 行与附录 C、`NOTICE` 第三章三方一致 | ✅ 无「8 vs 9」矛盾（该条与当前仓库状态不符，已记录） |
+| T-FIX-05 | 附录 D 写死的旧数字（16/16）与工具数矛盾复核 | `README.md`、`README_EN.md` | 附录 D 3b 写真实 **24/24 · 27/27 · 28/28**；6.2 工具表 18 行与附录 C、`THIRD-PARTY.md` 第三章三方一致 | ✅ 无「8 vs 9」矛盾（该条与当前仓库状态不符，已记录） |
 | T-FIX-06 | CR 报告章节 | `README.md` §15.34、`README_EN.md` §15.34、本文件 | 记录退出码 9 / 错误码声明 13 / 段位 9 / 前缀 4（+2 保留）/ 报告方向实例 4 | ✅ 双版同节号，`section-guard` 绿 |
 
 ### CR 实测数字（全部来自当场命令）

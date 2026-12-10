@@ -23,7 +23,7 @@
  *
  * 用法：
  *     node --test test/ > log.txt 2>&1
- *     node test/check-no-skips.mjs log.txt --min 131
+ *     node tools/check-no-skips.mjs log.txt --min 131
  */
 
 import { readFileSync } from 'node:fs'
@@ -44,7 +44,7 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2))
 if (args.log === null) {
-  console.error('用法：node test/check-no-skips.mjs <日志文件> [--min N]')
+  console.error('用法：node tools/check-no-skips.mjs <日志文件> [--min N]')
   process.exit(2)
 }
 

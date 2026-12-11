@@ -1,6 +1,6 @@
 {
   "name": "wacmin-console",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Wacmin 四方向统一入口",
   "type": "module",
   "license": "MIT",

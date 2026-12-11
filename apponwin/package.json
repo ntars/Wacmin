@@ -1,6 +1,6 @@
 {
   "name": "apponwin",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "在 Windows 上运行 macOS 应用（兼容性评估阶段）| Running macOS apps on Windows (assessment phase)",
   "type": "module",
   "license": "MIT",

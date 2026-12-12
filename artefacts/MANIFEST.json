@@ -1,38 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T07:48:57Z",
+  "generatedAt": "2026-12-12T12:46:24Z",
   "generator": "npm pack (node modules) + tar czf (exeonmac/wepack)",
   "complete": true,
   "unverified": [],
-  "gitHead": "af7a8c7",
-  "workingTreeDirty": false,
+  "gitHead": "4f31049",
+  "workingTreeDirty": true,
   "dirtyScope": "除 artefacts/ 外的工作区（封包自身不计入）",
   "moduleCount": 6,
   "modules": [
-    {
-      "module": "ai",
-      "version": "1.0.0",
-      "file": "ai-1.0.0.tgz",
-      "bytes": 31006,
-      "sha256": "32d9cfb89aa25d086d97378e381cd34a75ffb568f3687147778b04114ce7c628",
-      "runtime": "node >=20"
-    },
-    {
-      "module": "apponwin",
-      "version": "0.2.0",
-      "file": "apponwin-0.2.0.tgz",
-      "bytes": 30401,
-      "sha256": "51d9207be00211315ca04a52ac298b294e66cd4c0c951a5cfb4fdbd13fd544af",
-      "runtime": "node >=20"
-    },
-    {
-      "module": "console",
-      "version": "0.2.0",
-      "file": "console-0.2.0.tgz",
-      "bytes": 36505,
-      "sha256": "8da2b5b5ef9863445f980ebb7aa4ce147fb1613a55dfb59f60b61bef3f0fff72",
-      "runtime": "node >=20"
-    },
     {
       "module": "mac2win",
       "version": "1.0.0",
@@ -42,19 +18,43 @@
       "runtime": "node >=20"
     },
     {
-      "module": "wepack",
+      "module": "exeonmac",
       "version": "1.0.0",
       "file": "wepack-1.0.0.tgz",
-      "bytes": 169611,
-      "sha256": "c29cf61f2bcb551cd1141609aee57f7786ef5c6542f045f10ee4a05ab2fbac23",
+      "bytes": 456237,
+      "sha256": "02e8aa70573b2ba2e7cbb8f2f53db0a0210ae2a221a325f72161555100db00ff",
       "runtime": "python >=3.11"
     },
     {
       "module": "win2mac",
-      "version": "0.2.0",
-      "file": "win2mac-0.2.0.tgz",
+      "version": "1.0.0",
+      "file": "win2mac-1.0.0.tgz",
       "bytes": 43429,
-      "sha256": "bf0d9c2073a0d563748df4c3dce2221a8cb613ab497c1c84b3b763dd25295352",
+      "sha256": "387fc805d157ef059941fc78f0794ff545b4f3ac74899be94642fc06f97faecb",
+      "runtime": "node >=20"
+    },
+    {
+      "module": "apponwin",
+      "version": "1.0.0",
+      "file": "apponwin-1.0.0.tgz",
+      "bytes": 30403,
+      "sha256": "43256a898f774f5adcefcfc6b305f3b6545c84e3e9e0212e45f8f70c4c08d775",
+      "runtime": "node >=20"
+    },
+    {
+      "module": "console",
+      "version": "1.0.0",
+      "file": "console-1.0.0.tgz",
+      "bytes": 58992,
+      "sha256": "c1a3afc5600622944c00f771ee43c7c1b941638121d796ceb762a6ebd19edbad",
+      "runtime": "node >=20"
+    },
+    {
+      "module": "ai",
+      "version": "1.0.0",
+      "file": "ai-1.0.0.tgz",
+      "bytes": 31006,
+      "sha256": "32d9cfb89aa25d086d97378e381cd34a75ffb568f3687147778b04114ce7c628",
       "runtime": "node >=20"
     }
   ]

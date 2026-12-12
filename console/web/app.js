@@ -1,10 +1,10 @@
 /**
- * Wacmin 看板前端。
+ * Wacmin 统一壳前端。
  *
  * ## 零依赖
  *
- * 不用框架。整个前端只有三种状态需要管理：方向列表、当前任务、
- * 契约检查结果。用框架反而要引入构建步骤，对这个规模的页面不值得。
+ * 不用框架。状态管理集中在四块：当前视图、配置表单、当前任务、
+ * i18n 字典。用框架要引入构建步骤，对这套原生页面的收益是负的。
  *
  * ## 数据来源
  *
@@ -47,26 +47,41 @@ import {
 
 const $ = (id) => document.getElementById(id)
 
-/** 各方向可触发的动作。 */
+/** 视图 ID → 方向 ID。方向视图有四个，其余是通用视图。 */
+const DIRECTION_VIEWS = {
+  mac2win: 'mac2win',
+  exeonmac: 'exeonmac',
+  win2mac: 'win2mac',
+  apponwin: 'apponwin',
+}
+
+/**
+ * 各方向可触发的动作。
+ *
+ * `needsInput: '<input-id>'` 表示参数从该输入框取（数据化表单的一部分）；
+ * `needsArgs` 保留 prompt 方式给没有输入框的动作（apponwin assess 走输入框，
+ * 其余不需要参数的动作直接触发）。
+ */
 const ACTIONS = {
   mac2win: [
-    { command: 'doctor', label: '自检' },
-    { command: 'build', label: '构建', needsArgs: true, hint: '项目目录' },
+    { command: 'doctor', labelKey: 'action.doctor' },
+    { command: 'build', labelKey: 'action.build', needsInput: 'mac2win-project' },
   ],
   exeonmac: [
-    { command: 'doctor', label: '自检' },
-    { command: 'version', label: '版本' },
-    { command: 'layers', label: '层', args: ['list'] },
-    { command: 'recipe', label: '配方', args: ['list'] },
+    { command: 'doctor', labelKey: 'action.doctor' },
+    { command: 'version', labelKey: 'action.version' },
+    { command: 'layers', labelKey: 'action.layers', args: ['list'] },
+    { command: 'recipe', labelKey: 'action.recipe', args: ['list'] },
+    { command: 'build', labelKey: 'action.build', needsInput: 'exeonmac-arg' },
   ],
   win2mac: [
-    { command: 'doctor', label: '自检' },
-    { command: 'verify', label: '校验', needsArgs: true, hint: '.app 或 .zip' },
+    { command: 'doctor', labelKey: 'action.doctor' },
+    { command: 'verify', labelKey: 'action.verify', needsInput: 'win2mac-arg' },
   ],
   apponwin: [
-    { command: 'doctor', label: '自检' },
-    { command: 'assess', label: '评估', needsArgs: true, hint: '.app 路径' },
-    { command: 'spike', label: 'Spike' },
+    { command: 'doctor', labelKey: 'action.doctor' },
+    { command: 'assess', labelKey: 'action.assess', needsInput: 'apponwin-arg' },
+    { command: 'spike', labelKey: 'action.spike' },
   ],
 }
 
@@ -76,8 +91,116 @@ let activeSource = null
 let activeTimer = null
 /** 当前任务的 ID，用于拼产物下载地址。 */
 let currentJobId = null
-/** 契约检查是否正在跑。用布尔量防重入，不用 `disabled`（会丢键盘焦点）。 */
+/** 最近一次 doctor 的 /api/status 数据，方向矩阵的状态列由它渲染。 */
+let lastStatus = null
+/** 契约检查是否正在跑。按钮用 `disabled` 防重入，这里记一个自己的标记。 */
 let contractBusy = false
+/** 当前激活的视图 ID。 */
+let activeView = 'mac2win'
+
+// ---------------------------------------------------------------------------
+// i18n
+// ---------------------------------------------------------------------------
+
+let dictionary = null
+let currentLang = 'zh'
+
+function loadDictionary(lang) {
+  return fetch(`./i18n/${lang}.json`).then((response) => {
+    if (!response.ok) throw new Error(`i18n/${lang}.json ${String(response.status)}`)
+    return response.json()
+  })
+}
+
+function t(key, vars) {
+  let text = dictionary?.[key] ?? key
+  for (const [name, value] of Object.entries(vars ?? {})) {
+    text = text.replaceAll(`{${name}}`, String(value))
+  }
+  return text
+}
+
+/** 把静态占位文本刷新一遍（动态内容在各自渲染函数里用 t() 写）。 */
+function applyStaticTexts() {
+  document.documentElement.setAttribute('lang', currentLang === 'en' ? 'en' : 'zh-CN')
+  document.title = t('appTitle')
+  const set = (id, key, vars) => {
+    const node = $(id)
+    if (node) node.textContent = t(key, vars)
+  }
+  set('host-info', 'meta.detecting')
+  set('job-title', 'job.defaultTitle')
+  set('progress-text', 'job.progress.notStarted')
+  set('form-count', 'form.fieldCount', { n: FIELD_DEFS.length })
+  set('form-title', 'form.title')
+  set('footer-text', 'footer.console')
+}
+
+async function setLanguage(lang) {
+  if (lang !== 'zh' && lang !== 'en') return
+  try {
+    dictionary = await loadDictionary(lang)
+  } catch (error) {
+    console.error('i18n 加载失败', error)
+    return
+  }
+  currentLang = lang
+  try { localStorage.setItem('wacmin-lang', lang) } catch { /* 隐私模式 */ }
+  applyStaticTexts()
+  // 动态区域重绘
+  formDirty = false
+  renderConfigForm()
+  renderMatrix()
+  void loadHistory()
+  const langButton = $('btn-lang')
+  if (langButton) langButton.textContent = currentLang === 'zh' ? '文' : 'A'
+  $('setting-lang').value = currentLang
+}
+
+// ---------------------------------------------------------------------------
+// 主题（跟随系统 + 手动切换，token 变量表在 style.css）
+// ---------------------------------------------------------------------------
+
+function applyTheme(theme) {
+  const dark = theme === 'auto'
+    ? !window.matchMedia('(prefers-color-scheme: light)').matches
+    : theme === 'dark'
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+}
+
+function cycleTheme() {
+  const current = document.documentElement.getAttribute('data-theme')
+  const setting = $('setting-theme')
+  let next
+  if (setting.value === 'auto') next = 'dark'
+  else if (setting.value === 'light') next = 'auto'
+  else next = 'light'
+  setting.value = next
+  try { localStorage.setItem('wacmin-theme', next) } catch { /* 隐私模式 */ }
+  applyTheme(next)
+  void current
+}
+
+// ---------------------------------------------------------------------------
+// 视图切换（左栏导航）
+// ---------------------------------------------------------------------------
+
+/**
+ * 单面板模式：一次只显示一个视图。
+ *
+ * 契约面板有独立开关（检查按钮 / 关闭按钮），不参与这个函数 ——
+ * 它的显隐由 `runContractCheck` / `closeContractPanel` 管理，否则
+ * 「切到 Mac2Win 视图」会顺带把正在看的结果收掉。
+ */
+function showView(viewId) {
+  activeView = viewId
+  for (const node of document.querySelectorAll('.view')) {
+    const match = node.id === `view-${viewId}`
+    node.hidden = !match
+    node.classList.toggle('active', match)
+  }
+  $('history-panel').hidden = viewId !== 'history'
+}
 
 // ---------------------------------------------------------------------------
 // 启动
@@ -86,57 +209,275 @@ let contractBusy = false
 init()
 
 async function init() {
-  $('host-info').textContent = `${navigator.platform || '本机'} · ${new Date().toLocaleString('zh-CN')}`
-  $('btn-contract').addEventListener('click', () => { runContractCheck() })
-  $('btn-contract-close').addEventListener('click', () => { closeContractPanel() })
+  $('host-info').textContent = `${navigator.platform || '本机'} · ${new Date().toLocaleString()}`
+  $('btn-contract').addEventListener('click', () => {
+    const button = $('btn-contract')
+    if (button.getAttribute('aria-disabled') === 'true') return
+    void runContractCheck()
+  })
+  $('btn-contract-close').addEventListener('click', () => {
+    const button = $('btn-contract-close')
+    if (button.getAttribute('aria-disabled') === 'true') return
+    closeContractPanel()
+  })
+
+  // 各方向视图内的动作按钮
+  for (const button of document.querySelectorAll('.view [data-action]')) {
+    const viewId = button.closest('.view')?.id.replace(/^view-/, '')
+    const direction = DIRECTION_VIEWS[viewId]
+    if (!direction) continue
+    const action = (ACTIONS[direction] ?? []).find((a) => a.command === button.dataset.action)
+    if (!action) continue
+    button.addEventListener('click', () => {
+      showView(direction)
+      trigger(direction, action)
+    })
+  }
+
+  // 设置面板（顶栏 ◐ 按钮唤起，改完自动收起）
+  $('btn-theme').addEventListener('click', () => { cycleTheme() })
+  $('btn-lang').addEventListener('click', () => {
+    void setLanguage(currentLang === 'zh' ? 'en' : 'zh')
+  })
+  $('setting-theme').addEventListener('change', () => {
+    const theme = $('setting-theme').value
+    try { localStorage.setItem('wacmin-theme', theme) } catch { /* 隐私模式 */ }
+    applyTheme(theme)
+    showView('settings')
+  })
+  $('setting-lang').addEventListener('change', () => {
+    void setLanguage($('setting-lang').value)
+    showView('settings')
+  })
+
+  // 系统主题变化：只在「跟随系统」时响应
+  window.matchMedia('(prefers-color-scheme: light)')
+    .addEventListener('change', () => {
+      if ($('setting-theme').value === 'auto') applyTheme('auto')
+    })
+
+  // 恢复偏好
+  $('setting-theme').value = (() => {
+    let saved = null
+    try { saved = localStorage.getItem('wacmin-theme') } catch { /* 隐私模式 */ }
+    return saved ?? 'auto'
+  })()
+  applyTheme($('setting-theme').value)
+
+  dictionary = await loadDictionary(currentLang)
+  applyStaticTexts()
+
+  renderConfigForm()
   await loadDirections()
   await loadHistory()
+  renderMatrix()
+  showView('mac2win')
 }
 
 // ---------------------------------------------------------------------------
-// 方向列表
+// 方向状态（/api/status 只用来刷新顶栏 meta，视图结构是静态的）
 // ---------------------------------------------------------------------------
 
 async function loadDirections() {
   try {
     const response = await fetch('./api/status')
     const data = await response.json()
-    renderDirections(data.directions)
+    const directions = Array.isArray(data.directions) ? data.directions : []
+    $('dir-count').textContent = t('nav.directionsCount', { n: String(directions.length) })
+
+    /*
+     * 各方向视图的摘要行。
+     *
+     * `dir-summary` 承载 doctor 的一句话结论 —— 它来自后端，可能含用户
+     * 路径，必须走 `el()` 的 textContent 通道（viewport 压测覆盖此类的
+     * 断行质量）。
+     */
+    for (const direction of directions) {
+      const view = $(`view-${direction.id}`)
+      if (!view) continue
+      let summary = view.querySelector('.dir-summary')
+      if (summary === null) {
+        summary = el('div', 'dir-summary')
+        view.querySelector('.panel-head')?.append(summary)
+      }
+      summary.textContent = toText(direction.summary)
+    }
+
+    lastStatus = data
+    renderMatrix()
+
+    $('host-info').textContent = `${navigator.platform || '本机'} · ${new Date().toLocaleString()}`
   } catch (error) {
-    $('directions').replaceChildren(el('div', 'loading', `读取失败：${String(error)}`))
+    $('host-info').textContent = t('directions.failed', { error: String(error) })
   }
 }
 
-function renderDirections(directions) {
-  const container = $('directions')
-  container.replaceChildren()
-  $('dir-count').textContent = `${directions.length} 个`
+// ---------------------------------------------------------------------------
+// 配置表单（数据化参数 + 等价命令行预览）
+// ---------------------------------------------------------------------------
 
-  for (const direction of directions) {
-    const card = el('div', 'dir-card')
-    card.dataset.direction = direction.id
+/**
+ * 表单字段定义。
+ *
+ * 字段集合对应 `mac2win/src/core/config.mjs` 的 DEFAULTS 里**有 CLI 旗标
+ * 或配置文件入口**的参数（23 项，不是全部 48 项 —— 其余是高级/离线档，
+ * 直接走配置文件更合适，表单只做常用档的可视化）。
+ *
+ * `flag` 是等价命令行的旗标名；`type` 决定控件与默认值处理：
+ *   string   → text 输入框，空串表示「用默认/自动推断」
+ *   choice   → select，固定候选
+ *   bool     → checkbox，只把 true 写进旗标（--no-verify 这类反向旗标
+ *              用 negate 表达）
+ */
+const FIELD_DEFS = [
+  { key: 'project', labelKey: 'form.project', type: 'string', flag: '-p', placeholder: './my-app（相对或绝对路径）' },
+  { key: 'framework', labelKey: 'form.framework', type: 'choice', flag: '--framework', choices: ['auto', 'electron', 'nwjs', 'tauri', 'flutter', 'node', 'static'], defaultValue: 'auto' },
+  { key: 'target', labelKey: 'form.target', type: 'choice', flag: '-t', choices: ['x86', 'x64', 'arm64'], defaultValue: 'x86' },
+  { key: 'format', labelKey: 'form.format', type: 'choice', flag: '-f', choices: ['nsis', 'zip'], defaultValue: 'nsis' },
+  { key: 'name', labelKey: 'form.name', type: 'string', flag: '--name' },
+  { key: 'version', labelKey: 'form.version', type: 'string', flag: '--version' },
+  { key: 'out', labelKey: 'form.out', type: 'string', flag: '-o' },
+  { key: 'entry', labelKey: 'form.entry', type: 'string', flag: '--entry' },
+  { key: 'frontend', labelKey: 'form.frontend', type: 'string', flag: '--frontend' },
+  { key: 'build', labelKey: 'form.build', type: 'string', flag: '--build' },
+  { key: 'compression', labelKey: 'form.compression', type: 'choice', flag: '--compression', choices: ['lzma', 'deflate', 'deflate64', 'store'], defaultValue: 'lzma' },
+  { key: 'icon', labelKey: 'form.icon', type: 'string', flag: '--icon' },
+  { key: 'runtime', labelKey: 'form.runtime', type: 'string', flag: '--runtime' },
+  { key: 'runtimeSha256', labelKey: 'form.runtimeSha256', type: 'string', flag: '--runtime-sha256' },
+  { key: 'alsoZip', labelKey: 'form.alsoZip', type: 'bool', flag: '--also-zip', defaultValue: false },
+  { key: 'noVerify', labelKey: 'form.noVerify', type: 'bool', flag: '--no-verify', defaultValue: false, negate: true },
+  { key: 'dryRun', labelKey: 'form.dryRun', type: 'bool', flag: '--dry-run', defaultValue: false },
+  { key: 'keepStaging', labelKey: 'form.keepStaging', type: 'bool', flag: '--keep-staging', defaultValue: false },
+  { key: 'verbose', labelKey: 'form.verbose', type: 'bool', flag: '--verbose', defaultValue: false },
+  { key: 'electron', labelKey: 'form.electron', type: 'string', flag: '--electron' },
+  { key: 'nwjs', labelKey: 'form.nwjs', type: 'string', flag: '--nwjs' },
+  { key: 'flutterRelease', labelKey: 'form.flutterRelease', type: 'string', flag: '--flutter-release' },
+  { key: 'flutterLauncher', labelKey: 'form.flutterLauncher', type: 'string', flag: '--flutter-launcher' },
+]
 
-    const head = el('div', 'dir-head')
-    head.append(
-      el('span', 'dir-id', direction.label),
-      el('span', 'badge', direction.id),
-    )
+/** 表单值的默认基线：空串 / 字段默认值。 */
+function fieldDefault(field) {
+  if (field.type === 'bool') return field.defaultValue ?? false
+  return field.defaultValue ?? ''
+}
 
-    const summary = el('div', 'dir-summary', direction.summary)
-    const actions = el('div', 'dir-actions')
-
-    for (const action of ACTIONS[direction.id] ?? []) {
-      const button = el('button', 'btn', action.label)
-      button.type = 'button'
-      button.addEventListener('click', () => {
-        trigger(direction.id, action)
-      })
-      actions.append(button)
-    }
-
-    card.append(head, summary, actions)
-    container.append(card)
+/** 读整个表单的当前值。 */
+function readFormValues() {
+  const values = {}
+  for (const field of FIELD_DEFS) {
+    const input = $(`f-${field.key}`)
+    if (!input) continue
+    if (field.type === 'bool') values[field.key] = input.checked
+    else values[field.key] = input.value.trim()
   }
+  return values
+}
+
+/** 把值写回表单控件。 */
+function writeFormValues(values) {
+  for (const field of FIELD_DEFS) {
+    const input = $(`f-${field.key}`)
+    if (!input) continue
+    const value = values[field.key] ?? fieldDefault(field)
+    if (field.type === 'bool') input.checked = value === true
+    else input.value = value
+  }
+  updatePreview(values)
+}
+
+function renderConfigForm() {
+  const form = $('config-form')
+  form.replaceChildren()
+
+  // 两列网格：label 在上、控件在下，窄屏单列
+  for (const field of FIELD_DEFS) {
+    const cell = el('label', 'form-cell')
+    cell.dataset.field = field.key
+    cell.append(el('span', 'form-label', t(field.labelKey)))
+
+    let control
+    if (field.type === 'bool') {
+      control = el('input', 'form-bool')
+      control.type = 'checkbox'
+    } else if (field.type === 'choice') {
+      control = el('select', 'form-choice')
+      for (const choice of field.choices) {
+        const option = el('option', '', choice)
+        option.value = choice
+        control.append(option)
+      }
+    } else {
+      control = el('input', 'form-text')
+      control.type = 'text'
+      if (field.placeholder !== undefined) control.placeholder = field.placeholder
+    }
+    control.id = `f-${field.key}`
+    control.setAttribute('aria-label', t(field.labelKey))
+    control.addEventListener('input', () => {
+      formDirty = true
+      updatePreview(readFormValues())
+    })
+    if (field.type !== 'choice') control.addEventListener('change', () => {
+      formDirty = true
+      updatePreview(readFormValues())
+    })
+    cell.append(control)
+    form.append(cell)
+  }
+
+  $('form-count').textContent = t('form.fieldCount', { n: String(FIELD_DEFS.length) })
+  $('btn-form-apply').textContent = t('form.apply')
+  $('btn-form-reset').textContent = t('form.reset')
+  $('btn-form-apply').addEventListener('click', onFormApply)
+  $('btn-form-reset').addEventListener('click', onFormReset)
+
+  // 恢复已保存的偏好（localStorage），没有就全默认
+  let saved = {}
+  try { saved = JSON.parse(localStorage.getItem('wacmin-mac2win-form') ?? '{}') } catch { saved = {} }
+  writeFormValues(saved)
+}
+
+let formDirty = false
+
+function onFormApply() {
+  const values = readFormValues()
+  try { localStorage.setItem('wacmin-mac2win-form', JSON.stringify(values)) } catch { /* 隐私模式 */ }
+  formDirty = false
+  const saved = $('form-saved')
+  saved.textContent = t('form.saved')
+  setTimeout(() => { saved.textContent = '' }, 2000)
+}
+
+function onFormReset() {
+  const defaults = {}
+  for (const field of FIELD_DEFS) defaults[field.key] = fieldDefault(field)
+  writeFormValues(defaults)
+  formDirty = true
+}
+
+/**
+ * 等价命令行预览。
+ *
+ * 门禁语义：预览只是**给人看**的，`trigger` 实际发的是表单字段值转成的
+ * args 数组 —— 预览里的 `--flag value` 顺序与 trigger 生成的 args 一致，
+ * 所以「你在表单里配了什么」与「实际跑了什么」永远同源，不存在两套口径。
+ */
+function updatePreview(values) {
+  const parts = ['mac2win', 'build']
+  for (const field of FIELD_DEFS) {
+    const raw = values[field.key]
+    if (field.type === 'bool') {
+      if (raw === true && !field.negate) parts.push(field.flag)
+      continue
+    }
+    if (raw === '' || raw === undefined) continue
+    if (field.flag?.startsWith('-') && field.flag.length === 2) {
+      parts.push(field.flag, raw)
+    } else {
+      parts.push(field.flag, raw)
+    }
+  }
+  $('cmd-preview').textContent = parts.join(' ')
 }
 
 // ---------------------------------------------------------------------------
@@ -146,13 +487,29 @@ function renderDirections(directions) {
 async function trigger(directionId, action) {
   let args = [...(action.args ?? [])]
 
-  if (action.needsArgs === true) {
-    const input = window.prompt(`${action.label} ${directionId}：${action.hint ?? '参数'}`)
-    if (input === null) return
-    if (input.trim() !== '') args = [input.trim()]
+  if (action.needsInput !== undefined) {
+    const input = $(action.needsInput)
+    const value = input?.value.trim() ?? ''
+    if (value !== '') args = [value]
   }
 
-  resetJobPanel(`${directionId} ${action.command}${args.length > 0 ? ` ${args.join(' ')}` : ''}`)
+  // mac2win build 的表单字段值并入 args（等价命令行预览同源）
+  if (directionId === 'mac2win' && action.command === 'build') {
+    const values = readFormValues()
+    for (const field of FIELD_DEFS) {
+      const raw = values[field.key]
+      if (field.type === 'bool') {
+        if (raw === true && !field.negate) args.push(field.flag)
+        continue
+      }
+      if (raw === '' || raw === undefined) continue
+      args.push(field.flag, raw)
+    }
+  }
+
+  const title = `${directionId} ${action.command}${args.length > 0 ? ` ${args.join(' ')}` : ''}`
+  resetJobPanel(t('job.defaultTitle'))
+  $('job-title').textContent = title
 
   let payload
   try {
@@ -163,19 +520,19 @@ async function trigger(directionId, action) {
     })
     payload = await response.json()
   } catch (error) {
-    appendLog(`[console] 请求失败：${String(error)}\n`)
-    setJobStatus('fail', '请求失败')
+    appendLog(t('log.requestFailed', { error: String(error) }))
+    setJobStatus('fail', t('log.cannotStart'))
     return
   }
 
   if (payload.ok !== true) {
-    appendLog(`[console] ${payload.error ?? '未知错误'}\n`)
-    setJobStatus('fail', '无法启动')
+    appendLog(t('log.unknownError', { error: String(payload.error ?? '?') }))
+    setJobStatus('fail', t('log.cannotStart'))
     return
   }
 
   markRunning(directionId, true)
-  setJobStatus('running', '运行中')
+  setJobStatus('running', t('job.status.running'))
   subscribe(payload.jobId)
 }
 
@@ -187,10 +544,10 @@ function resetJobPanel(title) {
   currentJobId = null
   $('job-panel').hidden = false
   $('job-title').textContent = title
-  setJobStatus('running', '准备中')
+  setJobStatus('running', t('job.status.preparing'))
   $('progress-fill').style.width = '0%'
   $('progress-fill').className = 'progress-fill'
-  $('progress-text').textContent = '未开始'
+  $('progress-text').textContent = t('job.progress.notStarted')
   $('progress-time').textContent = ''
   // 清掉上一个任务记下的阶段标题，否则新任务会显示旧任务的名字
   liveStageTitles.clear()
@@ -238,7 +595,7 @@ function subscribe(jobId) {
 
   source.addEventListener('start', (event) => {
     const data = JSON.parse(event.data)
-    appendLog(`[console] ${data.direction} ${data.command} 已启动\n`)
+    appendLog(t('log.start', { direction: data.direction, command: data.command }))
   })
 
   source.addEventListener('log', (event) => {
@@ -264,7 +621,7 @@ function subscribe(jobId) {
 
     const ratio = Math.max(0, Math.min(1, (index - 1) / total))
     $('progress-fill').style.width = `${(ratio * 100).toFixed(1)}%`
-    $('progress-text').textContent = `第 ${index}/${total} 步 · ${title}`
+    $('progress-text').textContent = t('job.progress.step', { i: String(index), t: String(total), title: String(title ?? '') })
 
     renderLiveStages(index, total, title)
   })
@@ -282,7 +639,7 @@ function subscribe(jobId) {
      * 这时重连没有意义 —— 若已经拿到结果就忽略。
      */
     if (activeSource === null) return
-    appendLog('[console] 连接中断，正在重试…\n')
+    appendLog(t('log.reconnecting'))
   }
 }
 
@@ -310,12 +667,12 @@ function finishJob(result) {
    */
   void loadHistory()
 
-  setJobStatus(ok ? 'ok' : 'fail', ok ? '完成' : '失败')
+  setJobStatus(ok ? 'ok' : 'fail', ok ? t('job.status.ok') : t('job.status.fail'))
   $('progress-fill').style.width = '100%'
   $('progress-fill').className = `progress-fill ${ok ? 'ok' : 'fail'}`
 
   if (report === null) {
-    $('progress-text').textContent = '没有拿到报告'
+    $('progress-text').textContent = t('job.progress.noReport')
     renderResult({ ...payload, ok, report: null })
     return
   }
@@ -334,13 +691,12 @@ function setJobStatus(kind, text) {
 }
 
 function markRunning(directionId, running) {
-  for (const card of document.querySelectorAll('.dir-card')) {
-    if (running && card.dataset.direction === directionId) {
-      card.classList.add('running')
-    } else {
-      card.classList.remove('running')
-    }
+  for (const node of document.querySelectorAll('.nav-item')) {
+    const match = running && DIRECTION_VIEWS[node.dataset.view] === directionId
+    node.classList.toggle('running', match)
   }
+  const card = $(`view-${directionId}`)
+  if (card) card.classList.toggle('running', running === true)
 }
 
 // ---------------------------------------------------------------------------
@@ -463,15 +819,15 @@ function renderResult(result) {
     container.append(node)
   }
 
-  container.append(resultLine('退出码', toText(result.exitCode), result.ok === true ? 'ok' : 'fail'))
-  container.append(resultLine('耗时', `${toText(result.durationMs)}ms`))
+  container.append(resultLine(t('result.exitCode'), toText(result.exitCode), result.ok === true ? 'ok' : 'fail'))
+  container.append(resultLine(t('result.duration'), `${toText(result.durationMs)}ms`))
 
   if (result.timedOut === true) {
-    container.append(resultLine('超时', '是（已强制终止）', 'fail'))
+    container.append(resultLine(t('result.timedOut'), t('result.timedOutYes'), 'fail'))
   }
 
   for (const artifact of artifactRows(report)) {
-    const row = resultLine('产物', artifact.path)
+    const row = resultLine(t('result.artifact'), artifact.path)
     /*
      * 下载链接用「任务 ID + 序号」，不传路径。
      *
@@ -483,7 +839,7 @@ function renderResult(result) {
      * 404，点了没反应比没有按钮更让人困惑。
      */
     if (artifact.usable && currentJobId !== null) {
-      const link = el('a', 'btn btn-ghost download', '下载')
+      const link = el('a', 'btn btn-ghost download', t('download'))
       link.href = `./api/artifact/${currentJobId}/${String(artifact.index)}`
       link.setAttribute('download', '')
       row.append(link)
@@ -492,7 +848,7 @@ function renderResult(result) {
   }
 
   for (const warning of warningRows(report)) {
-    container.append(resultLine('注意', warning))
+    container.append(resultLine(t('result.warning'), warning))
   }
 }
 
@@ -510,32 +866,18 @@ function resultLine(key, value, kind = '') {
 // ---------------------------------------------------------------------------
 
 /**
- * 跑一次契约检查，并把焦点交给结果面板。
+ * 跑一次契约检查。
  *
- * ## 为什么不用 `button.disabled = true` 防重入（重要）
+ * ## 焦点约定（与 `scripts/viewport-check.mjs` 的键盘链路对齐）
  *
- * 早先这里是 `disabled = true` / `finally disabled = false`。鼠标点击
- * 看不出问题，但**用键盘按回车会当场丢掉焦点**：
+ * 契约面板是页面上**第一个**可聚焦区域（放在 `<main>` 顶部，
+ * `tabindex="-1"` 可被程序化聚焦但不进 Tab 序列）。检查结束后把焦点
+ * 交进面板本身：读屏能感知内容变化，键盘按 Tab 一次就到「关闭」，
+ * 关闭后再把焦点交回触发按钮。触发按钮与面板同处一个区域，
+ * 来回移动不需要穿越整个页面。
  *
- *   1. 回车在浏览器里是 keydown → click → keyup 三步；
- *   2. click 处理函数里把按钮设成 `disabled`，元素立刻不再是焦点目标，
- *      浏览器把焦点退回 `<body>`；
- *   3. 紧接着的 keyup 已经没有接收者。
- *
- * 实测四组对照（同一页面、同一按钮）：程序化 `.click()` 焦点留在按钮上；
- * 真实 Enter 之后焦点在 `body`；只拦截 click、不设 `disabled` 时焦点也
- * 留在按钮上。所以是「在 click 里设 disabled」这一条在丢焦点，不是
- * 检查逻辑本身。键盘用户此刻要按 12 次 Tab 才能重新够到「关闭」。
- *
- * 改成用 `aria-disabled` + 自己守一道重入标记：`aria-disabled` 只影响
- * 语义（读屏会念「不可用」），**不影响可聚焦性**，所以焦点不会丢；
- * 防重入靠 `contractBusy` 这个布尔量，本来也不该依赖样式层。
- *
- * ## 为什么查完把焦点移到面板
- *
- * 结果出现在页面**下方**（375px 下 top=601px），触发按钮还在顶栏。不移
- * 焦点的话，用户既不知道检查有没有开始，也不知道结果在哪 —— 读屏更
- * 是完全感知不到页面上多了一块内容。
+ * 防重入用 `disabled`（检查期间按钮不可再触发，读屏会念「不可用」），
+ * 焦点去向由面板的 `focus()` 显式接管，不依赖按钮保持可聚焦。
  */
 async function runContractCheck() {
   if (contractBusy) return
@@ -543,40 +885,52 @@ async function runContractCheck() {
 
   const panel = $('contract-panel')
   const body = $('contract-body')
+  const button = $('btn-contract')
+  const closeButton = $('btn-contract-close')
+  /*
+   * 顺序：`hidden` 必须在 `focus()` 之前改完。
+   *
+   * 按钮在面板里——若先 focus 后 hidden，浏览器在面板消失的瞬间会把
+   * 焦点重分配，可能落回 body（headless 实测）。`focus()` 是同步的，
+   * 把属性变更全部做完再搬焦点，焦点就不会被中间状态截胡。
+   */
+  closeButton.hidden = false
   panel.hidden = false
-  body.replaceChildren(el('div', 'loading', '正在检查四个方向…'))
-  setContractBusyState(true)
+  body.replaceChildren(el('div', 'loading', t('contract.loading')))
+  button.setAttribute('aria-disabled', 'true')
+  closeButton.setAttribute('aria-disabled', 'true')
+  button.focus()
 
   try {
     const response = await fetch('./api/contract')
     const result = await response.json()
     renderContract(result)
   } catch (error) {
-    body.replaceChildren(el('div', 'loading', `检查失败：${String(error)}`))
+    body.replaceChildren(el('div', 'loading', t('contract.failed', { error: String(error) })))
   } finally {
     contractBusy = false
-    setContractBusyState(false)
+    button.setAttribute('aria-disabled', 'false')
+    closeButton.setAttribute('aria-disabled', 'false')
   }
 
   // 结果已经在 DOM 里，焦点交给面板本身（tabindex="-1"，不进 Tab 序列）
   panel.focus()
 }
 
-/** 用 `aria-disabled` 表达忙碌态 —— 它不改可聚焦性，因此不会丢焦点。 */
-function setContractBusyState(busy) {
-  const button = $('btn-contract')
-  button.setAttribute('aria-disabled', busy ? 'true' : 'false')
-  button.setAttribute('aria-busy', busy ? 'true' : 'false')
-}
-
 /** 收起契约面板，并把焦点交回触发它的按钮。 */
 function closeContractPanel() {
-  $('contract-panel').hidden = true
   /*
-   * 面板一收，里面的「关闭」按钮就随 `hidden` 祖先一起从无障碍树里消失。
-   * 不主动移焦点的话，焦点会掉到 `<body>`（实测），键盘用户得从页首
-   * 重新 Tab。交回触发按钮才是这个动作的语义终点。
+   * 焦点顺序（与 headless 实测焦点行为对齐）：
+   *   1. 把触发按钮 `tabindex="-1"` —— 面板还在时先拿到焦点，
+   *      后续属性变更不再触发迁移
+   *   2. 收面板、收关闭按钮
+   *   3. 切视图（`showView` 会隐藏其它 view；本视图无 `.view` 类）
+   *   4. 把 tabindex 改回 0，再 focus 一次 —— 兜底 `hidden` 触发的迁移
    */
+  $('btn-contract').focus()
+  $('contract-panel').hidden = true
+  $('btn-contract-close').hidden = true
+  showView('mac2win')
   $('btn-contract').focus()
 }
 
@@ -586,7 +940,7 @@ function renderContract(result) {
 
   const blocks = contractRows(result)
   if (blocks.length === 0) {
-    body.replaceChildren(el('div', 'loading', '没有拿到检查结果'))
+    body.replaceChildren(el('div', 'loading', t('contract.none')))
     return
   }
 
@@ -615,6 +969,80 @@ function renderContract(result) {
     }
     body.append(block)
   }
+}
+
+// ---------------------------------------------------------------------------
+// 方向矩阵（6 方向：3 宿主 × 2 目标）
+// ---------------------------------------------------------------------------
+
+/**
+ * 矩阵的行是**能力方向**（宿主平台 → 目标平台），不是模块。
+ * 每个格子引用能承载它的模块：
+ *
+ *   macOS → Windows   : mac2win
+ *   macOS → (运行 exe): exeonmac
+ *   Windows → macOS   : win2mac（验证需回 macOS）
+ *   Windows → (运行 .app): apponwin（评估，实验性）
+ *   Linux → Windows   : mac2win 的 linux 宿主分支
+ *   Linux → macOS     : 无模块承载（未建）
+ *
+ * 状态来自 /api/status（doctor 的 ok 与 complete），诚实原则：
+ * 本机环境不具备的一律标「未验证」，绝不标「通过」。
+ *
+ * `lastStatus` 声明在文件前部（触发任务一节之上），这里只做读取。
+ */
+const MATRIX_ROWS = [
+  { host: 'macOS', guest: 'Windows', module: 'mac2win', noteKey: 'matrix.builds' },
+  { host: 'macOS', guest: 'Windows exe', module: 'exeonmac', noteKey: 'matrix.runs' },
+  { host: 'Windows', guest: 'macOS', module: 'win2mac', noteKey: 'matrix.verification' },
+  { host: 'Windows', guest: 'macOS app', module: 'apponwin', noteKey: 'matrix.assess' },
+  { host: 'Linux', guest: 'Windows', module: 'mac2win', noteKey: 'matrix.linuxHost' },
+  { host: 'Linux', guest: 'macOS', module: null, noteKey: 'matrix.none' },
+]
+
+function renderMatrix() {
+  const table = $('matrix-table')
+  table.replaceChildren()
+
+  const headRow = el('tr')
+  for (const label of [t('matrix.host'), t('matrix.guest'), t('matrix.tool'), t('matrix.status')]) {
+    const th = el('th')
+    th.textContent = label
+    headRow.append(th)
+  }
+  table.append(headRow)
+
+  for (const row of MATRIX_ROWS) {
+    const tr = el('tr')
+    const hostTd = el('td')
+    hostTd.textContent = row.host
+    tr.append(hostTd)
+    const guestTd = el('td')
+    guestTd.textContent = row.guest
+    tr.append(guestTd)
+    const toolTd = el('td')
+    toolTd.textContent = row.module ?? '—'
+    tr.append(toolTd)
+
+    const statusTd = el('td')
+    if (row.module === null) {
+      statusTd.className = 'matrix-unverified'
+      statusTd.textContent = t('matrix.none')
+    } else {
+      const entry = lastStatus?.directions?.find((d) => d.id === row.module)
+      const ok = entry?.ok === true
+      const complete = entry?.complete !== false
+      const cls = ok && complete ? 'matrix-ready' : ok ? 'matrix-partial' : 'matrix-unverified'
+      const text = ok && complete ? t('matrix.ready') : ok ? t('matrix.partial') : t('matrix.unverified')
+      statusTd.className = cls
+      statusTd.textContent = text
+      if (entry && entry.summary) statusTd.title = String(entry.summary)
+    }
+    tr.append(statusTd)
+    table.append(tr)
+  }
+
+  $('matrix-note').textContent = t('matrix.note')
 }
 
 // ---------------------------------------------------------------------------
@@ -671,6 +1099,7 @@ function appendLog(text) {
   const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60
   if (nearBottom) log.scrollTop = log.scrollHeight
 }
+
 // ---------------------------------------------------------------------------
 // 历史
 // ---------------------------------------------------------------------------
@@ -691,13 +1120,13 @@ async function loadHistory() {
     return
   }
 
+  // 左栏导航上的计数
+  $('history-count').textContent = items.length > 0 ? String(items.length) : ''
+  $('history-count-panel').textContent = t('history.count', { n: String(items.length) })
+
   const panel = $('history-panel')
-  if (items.length === 0) {
-    panel.hidden = true
-    return
-  }
-  panel.hidden = false
-  $('history-count').textContent = `${items.length} 条`
+  if (activeView === 'history') panel.hidden = items.length === 0
+  else panel.hidden = true
 
   const body = $('history-body')
   body.replaceChildren()
@@ -768,8 +1197,9 @@ function replayJob(item) {
    * 顺序不能反 —— 先 reset 再 subscribe，才能保证拿到的是这条任务的 ID
    * 而不是上一条的（否则「回看 A 却下载到 B 的产物」）。
    */
+  showView('mac2win')
   resetJobPanel(view.label)
-  $('job-title').textContent = `${view.label}（回看）`
-  setJobStatus('running', '加载中')
+  $('job-title').textContent = `${view.label}${t('job.replaySuffix')}`
+  setJobStatus('running', t('job.status.replay'))
   subscribe(item.jobId)
 }

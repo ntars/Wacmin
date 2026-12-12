@@ -19,6 +19,18 @@ dist-win2mac/
 exeonmac/launcher/.build/
 exeonmac/tools/.build/
 
+# 运行时下载（不入库，exeonmac 的 fetch.sh 拉取）
+exeonmac/runtime/wine/
+exeonmac/runtime/cache/
+exeonmac/layers/*/root/
+
 # 日志
 *.log
 .workbuddy/
+
+# 发布产物（不入库）
+#
+# tgz 是构建产物的字节级快照，每次都变；真源是 MANIFEST.json（版本/哈希/
+# 运行时）与 SHA256SUMS，这两个文件入库。tgz 需要时由脚本重打。
+# 旧版曾把 wepack 的 tgz（含 __pycache__ 构建缓存）误提交进仓库，由此收口。
+artefacts/*.tgz
